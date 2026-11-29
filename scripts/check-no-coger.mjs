@@ -31,7 +31,8 @@
  *     · переводы рассказов — Story.translationEs, description, titleEs (7.321);
  *     · субтитры медиа, перекрытые в базе, — MediaOverride.subtitles,
  *       sourceNoteAppend (7.321).
- *   Боевую базу сторож не читает; её сверяет скрипт правки после записи.
+ *   Боевая база — по флагу `--env=<файл ключа вне папки проекта>` (7.322):
+ *   те же таблицы, только чтение; в CI не запускается (ключа там нет).
  *   Фильтр ответов внешнего переводчика (решение владельца, вариант (б),
  *   заход 7.320) — `src/lib/no-coger-filter.ts`:
  *     · поведение — формы из находки 7.319 («cogió», «Lo cojo.», «Coge»),
@@ -52,6 +53,7 @@
  *
  *   node scripts/check-no-coger.mjs              # файлы + dev.db
  *   node scripts/check-no-coger.mjs --db=/путь/к/копии.db
+ *   node scripts/check-no-coger.mjs --env=$HOME/.config/rusofacilapp/turso.env   # БОЕВАЯ база, только чтение
  *   node scripts/check-no-coger.mjs --plant      # позитивный контроль
  */
 import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, mkdirSync } from "node:fs";
@@ -134,8 +136,8 @@ const DB_FIELDS = [
   ["субтитры медиа", `SELECT id, mediaId AS label, subtitles, sourceNoteAppend FROM "MediaOverride"`, ["subtitles", "sourceNoteAppend"]],
 ];
 
-async function scanDb(dbFile) {
-  const db = createClient({ url: pathToFileURL(dbFile).href });
+async function scanDb(dbFile, conn) {
+  const db = createClient(conn ?? { url: pathToFileURL(dbFile).href });
   const hits = [];
   const rows = {};
   try {
@@ -198,18 +200,18 @@ export function checkFilter({ replace = realReplaceCoger, root = ROOT } = {}) {
   return problems;
 }
 
-export async function runCheck({ root = ROOT, dbFile, filterRoot = ROOT } = {}) {
+export async function runCheck({ root = ROOT, dbFile, conn, filterRoot = ROOT } = {}) {
   const files = scanFiles(root);
   const defaultDb = path.join(root, "dev.db");
-  const target = dbFile ?? (existsSync(defaultDb) ? defaultDb : null);
-  const db = target ? await scanDb(target) : null;
+  const target = conn ? "БОЕВАЯ база" : dbFile ?? (existsSync(defaultDb) ? defaultDb : null);
+  const db = target ? await scanDb(conn ? null : target, conn) : null;
   const filter = checkFilter({ root: filterRoot });
   return { files, db, target, filter, hits: [...files.hits, ...(db?.hits ?? [])] };
 }
 
 function report(result) {
   console.log(`файлы: строк просмотрено ${result.files.scanned}`);
-  if (result.db) console.log(`база ${path.relative(process.cwd(), result.target) || result.target}: ${Object.entries(result.db.rows).map(([k, n]) => `${k} ${n}`).join(", ")}`);
+  if (result.db) console.log(`база ${result.target === "БОЕВАЯ база" ? result.target : path.relative(process.cwd(), result.target) || result.target}: ${Object.entries(result.db.rows).map(([k, n]) => `${k} ${n}`).join(", ")}`);
   else console.log("база: dev.db нет — проверены только файлы");
   for (const h of result.hits) console.log(`  «${h.form}» — ${h.kind}: ${h.where}\n      ${h.text.slice(0, 160)}`);
   console.log(`фильтр переводчика: ${result.filter.length === 0 ? `зелёный (${FILTER_MUST_CHANGE.length} замен, ${FILTER_MUST_KEEP.length} не-форм, адрес и карточка)` : "КРАСНЫЙ"}`);
@@ -382,7 +384,15 @@ async function plant() {
 async function main() {
   if (process.argv.includes("--plant")) return plant();
   const dbArg = process.argv.find((a) => a.startsWith("--db="))?.slice(5);
-  const result = await runCheck({ dbFile: dbArg ? path.resolve(dbArg) : undefined });
+  // --env=<файл вне папки проекта> — БОЕВАЯ база вместо dev.db (7.322):
+  // только чтение, ключ берёт scripts/turso-env.mjs и нигде его не печатает.
+  let conn;
+  if (process.argv.some((a) => a.startsWith("--env="))) {
+    const { readTursoEnv } = await import("./turso-env.mjs");
+    const { url, authToken } = readTursoEnv();
+    conn = { url, authToken };
+  }
+  const result = await runCheck({ dbFile: dbArg ? path.resolve(dbArg) : undefined, conn });
   report(result);
   if (result.filter.length > 0) {
     console.log(`\nФИЛЬТР ВНЕШНЕГО ПЕРЕВОДЧИКА СЛОМАН: ${result.filter.length}. Ученик увидит «coger» из MyMemory (решение владельца 27.11.2026, вариант (б), 7.320).`);
