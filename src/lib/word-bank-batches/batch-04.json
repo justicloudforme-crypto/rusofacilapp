@@ -1,0 +1,43 @@
+{
+  "batch": 4,
+  "run": "7.323",
+  "date": "2026-11-29",
+  "rule": "owner-approved",
+  "approval": {"by": "владелец", "date": "2026-11-29", "list": "docs/word-bank-batch-04-proposal.md", "corrections": {}},
+  "about": "Четвёртая партия своего банка переводов (долг 171): формы «брать / взять». Владелец в задании 7.323 (29.11.2026) прямо назвал эти формы и правило перевода — «через tomar / agarrar, без coger» (в Мексике «coger» — грубое слово). Перевод каждой формы — спряжение tomar / agarrar по смыслу карточек «брать» и «взять» (после правки 7.319); «берёт» и «взял» уже стоят в партии 3. Список и счёт — docs/word-bank-batch-04-proposal.md (таблицы «Итог» и «Отложено» читает index.test.ts). Пять возвратных форм (взялся, взялась, взявшись, взяться, браться) многозначны — в rejected, в банк не входят. Остальные частые слова следующей партии — только списком на утверждение (правило партий owner-approved, PROGRESS.md 3.16). Откат — revert PR партии.",
+  "entries": [
+    {"n": 1, "word": "взяла", "translation": "tomó, agarró (fem.)", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 10},
+    {"n": 2, "word": "возьми", "translation": "toma, agarra (imperativo)", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 3},
+    {"n": 3, "word": "взяли", "translation": "tomaron, agarraron", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 3},
+    {"n": 4, "word": "взяв", "translation": "tomando, tras tomar", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 2},
+    {"n": 5, "word": "брал", "translation": "tomaba, agarraba (masc.)", "source": "карточка «брать» — tomar, agarrar (imperfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 1},
+    {"n": 6, "word": "брали", "translation": "tomaban, agarraban", "source": "карточка «брать» — tomar, agarrar (imperfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 1},
+    {"n": 7, "word": "возьму", "translation": "tomaré, agarraré", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 1},
+    {"n": 8, "word": "возьмёт", "translation": "tomará, agarrará", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 1},
+    {"n": 9, "word": "взятая", "translation": "tomada (fem.)", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 1},
+    {"n": 10, "word": "взявшая", "translation": "que tomó (fem.)", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 1},
+    {"n": 11, "word": "беру", "translation": "tomo, agarro", "source": "карточка «брать» — tomar, agarrar (imperfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 12, "word": "берёшь", "translation": "tomas, agarras", "source": "карточка «брать» — tomar, agarrar (imperfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 13, "word": "берём", "translation": "tomamos, agarramos", "source": "карточка «брать» — tomar, agarrar (imperfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 14, "word": "берёте", "translation": "toman, agarran (ustedes)", "source": "карточка «брать» — tomar, agarrar (imperfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 15, "word": "берут", "translation": "toman, agarran", "source": "карточка «брать» — tomar, agarrar (imperfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 16, "word": "бери", "translation": "toma, agarra (imperativo)", "source": "карточка «брать» — tomar, agarrar (imperfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 17, "word": "берите", "translation": "tomen, agarren (imperativo)", "source": "карточка «брать» — tomar, agarrar (imperfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 18, "word": "брала", "translation": "tomaba, agarraba (fem.)", "source": "карточка «брать» — tomar, agarrar (imperfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 19, "word": "брало", "translation": "tomaba, agarraba (neutro)", "source": "карточка «брать» — tomar, agarrar (imperfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 20, "word": "беря", "translation": "tomando, agarrando", "source": "карточка «брать» — tomar, agarrar (imperfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 21, "word": "возьмёшь", "translation": "tomarás, agarrarás", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 22, "word": "возьмём", "translation": "tomaremos, agarraremos", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 23, "word": "возьмёте", "translation": "tomarán, agarrarán (ustedes)", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 24, "word": "возьмут", "translation": "tomarán, agarrarán", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 25, "word": "возьмите", "translation": "tomen, agarren (imperativo)", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0},
+    {"n": 26, "word": "взяло", "translation": "tomó, agarró (neutro)", "source": "карточка «взять» — tomar, agarrar (una vez, perfectivo); форма предложена агентом; по заданию владельца 7.323 (29.11.2026)", "storyUses": 0}
+  ],
+  "rejected": [
+    {"word": "взялся", "count": 5, "reason": "многозначное, решение владельца — не трогать: «взялся за щипцы» (agarró), «взялся им служить» (se puso a), «откуда ты взялся?» (de dónde saliste)"},
+    {"word": "взялась", "count": 1, "reason": "многозначное, решение владельца — не трогать: «взялась восстановить трамвай» — se propuso / se encargó de, не tomar"},
+    {"word": "взявшись", "count": 1, "reason": "многозначное, решение владельца — не трогать: «взявшись за ручку двери» (agarrando) и «взявшись за дело» (poniéndose a)"},
+    {"word": "взяться", "count": 1, "reason": "многозначное, решение владельца — не трогать: «снова взяться за учёбу» — retomar / ponerse a, не tomar"},
+    {"word": "браться", "count": 1, "reason": "многозначное, решение владельца — не трогать: «браться за ремонт» — encargarse de / ponerse a, не tomar"}
+  ]
+}
