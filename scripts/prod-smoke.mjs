@@ -126,6 +126,11 @@ const WORD_BANK_PROBE_2_TOKEN = '"translation":"moraleja","source":"lesson"';
  *  проба заодно видит, что на проде именно поправленный перевод, а не исходное предложение. */
 const WORD_BANK_PROBE_3 = "старуха";
 const WORD_BANK_PROBE_3_TOKEN = '"translation":"anciana, vieja","source":"lesson"';
+/** Слово четвёртой партии (формы «брать / взять», задание владельца 7.323, `batch-04.json`):
+ *  до партии «взяли» уходило во внешний переводчик и показывалось как «¡Pasé!» — проба видит,
+ *  что на проде ответ из банка, через tomar / agarrar. */
+const WORD_BANK_PROBE_4 = "взяли";
+const WORD_BANK_PROBE_4_TOKEN = '"translation":"tomaron, agarraron","source":"lesson"';
 
 function dictionary(lang) {
   return JSON.parse(readFileSync(`src/dictionaries/${lang}.json`, "utf-8"));
@@ -174,6 +179,12 @@ export function targets() {
       name: "перевод слова из партии 3 своего банка",
       path: `/api/dictionary/translate?word=${encodeURIComponent(WORD_BANK_PROBE_3)}`,
       json: { contains: WORD_BANK_PROBE_3_TOKEN, status: 200 },
+    },
+    // Долг 171 (7.323): форма «взять» из партии 4 — tomar / agarrar, не внешний переводчик.
+    {
+      name: "перевод слова из партии 4 своего банка («взяли»)",
+      path: `/api/dictionary/translate?word=${encodeURIComponent(WORD_BANK_PROBE_4)}`,
+      json: { contains: WORD_BANK_PROBE_4_TOKEN, status: 200 },
     },
   ];
 }

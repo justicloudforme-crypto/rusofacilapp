@@ -184,11 +184,14 @@ describe("GET /api/dictionary/translate — отказ чужого сервис
 });
 
 describe("GET /api/dictionary/translate — «coger» из MyMemory не доходит до ученика (7.320)", () => {
+  // До 7.323 здесь стояли «взяла», «возьму», «возьми», «беру» — живые случаи 7.319.
+  // С партии 4 (7.323) формы «брать / взять» отвечает свой банк, до MyMemory они не
+  // доходят (тест ниже), поэтому фильтр проверяется на словах вне банка с тем же ответом.
   it.each([
-    ["взяла", "cogió", "agarró"],
-    ["возьму", "Lo cojo.", "Lo agarro."],
-    ["возьми", "Coge", "Agarra"],
-    ["беру", "Lo cojo.", "Lo agarro."],
+    ["схватила", "cogió", "agarró"],
+    ["поймаю", "Lo cojo.", "Lo agarro."],
+    ["хватай", "Coge", "Agarra"],
+    ["ловлю", "Lo cojo.", "Lo agarro."],
   ])("%s: MyMemory «%s» → ученик видит «%s»", async (word, upstream, shown) => {
     fetchMock.mockResolvedValue({
       ok: true,
@@ -199,6 +202,18 @@ describe("GET /api/dictionary/translate — «coger» из MyMemory не дох�
     expect(res.status).toBe(200);
     expect(body.translation).toBe(shown);
     expect(body.source).toBe("mymemory");
+  });
+
+  it.each([
+    ["взяла", "tomó, agarró (fem.)"],
+    ["возьму", "tomaré, agarraré"],
+    ["возьми", "toma, agarra (imperativo)"],
+    ["беру", "tomo, agarro"],
+    ["взяли", "tomaron, agarraron"],
+  ])("%s (7.323): отвечает свой банк — «%s», MyMemory не спрашивается", async (word, shown) => {
+    const body = await (await GET(fakeRequest(word))).json();
+    expect(fetchMock).toHaveBeenCalledTimes(0);
+    expect(body).toMatchObject({ translation: shown, source: "lesson" });
   });
 
   it("recoger из MyMemory остаётся как есть", async () => {
