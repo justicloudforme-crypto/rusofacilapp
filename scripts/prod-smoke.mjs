@@ -131,6 +131,15 @@ const WORD_BANK_PROBE_3_TOKEN = '"translation":"anciana, vieja","source":"lesson
  *  что на проде ответ из банка, через tomar / agarrar. */
 const WORD_BANK_PROBE_4 = "взяли";
 const WORD_BANK_PROBE_4_TOKEN = '"translation":"tomaron, agarraron","source":"lesson"';
+/** Слова пятой партии (список 7.323, утверждён владельцем 29.11.2026 кроме 12 спорных, заход 7.324,
+ *  `batch-05.json`): до партии внешний переводчик отвечал «девочки» → «En el país», «квартиру» →
+ *  «por apartamento», «вспомнил» → «recordó»; проба видит утверждённый перевод из банка. */
+const WORD_BANK_PROBE_5 = ["девочки", "квартиру", "вспомнил"];
+const WORD_BANK_PROBE_5_TOKENS = [
+  '"translation":"niña (gen.), niñas","source":"lesson"',
+  '"translation":"departamento (acus.)","source":"lesson"',
+  '"translation":"recordó, se acordó (masc.)","source":"lesson"',
+];
 
 function dictionary(lang) {
   return JSON.parse(readFileSync(`src/dictionaries/${lang}.json`, "utf-8"));
@@ -186,6 +195,12 @@ export function targets() {
       path: `/api/dictionary/translate?word=${encodeURIComponent(WORD_BANK_PROBE_4)}`,
       json: { contains: WORD_BANK_PROBE_4_TOKEN, status: 200 },
     },
+    // Долг 171 (7.324): три слова партии 5 — утверждённый владельцем перевод из банка.
+    ...WORD_BANK_PROBE_5.map((word, i) => ({
+      name: `перевод слова из партии 5 своего банка («${word}»)`,
+      path: `/api/dictionary/translate?word=${encodeURIComponent(word)}`,
+      json: { contains: WORD_BANK_PROBE_5_TOKENS[i], status: 200 },
+    })),
   ];
 }
 

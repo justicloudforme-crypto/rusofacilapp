@@ -3,6 +3,7 @@ import batch01 from "./batch-01.json";
 import batch02 from "./batch-02.json";
 import batch03 from "./batch-03.json";
 import batch04 from "./batch-04.json";
+import batch05 from "./batch-05.json";
 
 /**
  * ПАРТИИ СВОЕГО БАНКА ПЕРЕВОДОВ, которые живут в коде, а не в базе
@@ -33,6 +34,8 @@ import batch04 from "./batch-04.json";
  *     список 7.315, утверждённый владельцем 27.11.2026 с десятью поправками.
  *     Партия 4 (7.323) — формы «брать / взять»: слова и правило перевода
  *     («через tomar / agarrar, без coger») владелец назвал сам в задании 7.323.
+ *     Партия 5 (7.324) — список 7.323, утверждён владельцем 29.11.2026 кроме 12
+ *     спорных слов; ещё 13 слов сняты второй проверкой захода — всё это в `rejected`.
  * Выдуманный или «поправленный» перевод в обоих случаях роняет `npm run test`.
  *
  * ФОРМЫ СЛОВА. Банк сличает словоформу как она напечатана (правило
@@ -65,7 +68,7 @@ export interface Batch {
   rejected: { word: string; count: number; reason: string }[];
 }
 
-export const WORD_BANK_BATCHES: readonly Batch[] = [batch01 as Batch, batch02 as Batch, batch03 as Batch, batch04 as Batch];
+export const WORD_BANK_BATCHES: readonly Batch[] = [batch01 as Batch, batch02 as Batch, batch03 as Batch, batch04 as Batch, batch05 as Batch];
 
 /** Ключ → перевод по всем партиям. Первая партия, назвавшая ключ, выигрывает. */
 const BATCH_MAP: ReadonlyMap<string, string> = (() => {
