@@ -111,6 +111,17 @@ describe("партии своего банка переводов (долг 171)
     expect(row4, `проба партии 4 «${probe4}» не из партии 4`).toBeTruthy();
     expect(lookupBatchKey(probe4 as string)).toBe(row4!.translation);
     expect(token4).toBe(`"translation":${JSON.stringify(row4!.translation)},"source":"lesson"`);
+    const words5 = JSON.parse(/const WORD_BANK_PROBE_5 = (\[[^\]]+\]);/.exec(smoke)?.[1] ?? "[]") as string[];
+    const tokens5 = [...(/const WORD_BANK_PROBE_5_TOKENS = \[([\s\S]*?)\];/.exec(smoke)?.[1] ?? "").matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(words5.length, "пробы партии 5 в prod-smoke.mjs не найдены").toBeGreaterThanOrEqual(2);
+    expect(tokens5.length).toBe(words5.length);
+    const batch5 = WORD_BANK_BATCHES.find((b) => b.batch === 5)!;
+    words5.forEach((w, i) => {
+      const row5 = batch5.entries.find((e) => e.word === w);
+      expect(row5, `проба партии 5 «${w}» не из партии 5`).toBeTruthy();
+      expect(lookupBatchKey(w)).toBe(row5!.translation);
+      expect(tokens5[i]).toBe(`"translation":${JSON.stringify(row5!.translation)},"source":"lesson"`);
+    });
   });
 });
 
@@ -341,5 +352,71 @@ describe("партия 4 своего банка = формы «брать / в�
     expect(deferred.filter((w) => keys.has(w))).toEqual([]);
     expect(deferred.every((w) => lookupBatchKey(w) === null)).toBe(true);
     expect(batch.rejected.map((r) => r.word).sort()).toEqual([...deferred].sort());
+  });
+});
+
+/**
+ * ПАРТИЯ 5 = СПИСОК 7.323, УТВЕРЖДЁННЫЙ ВЛАДЕЛЬЦЕМ 29.11.2026 КРОМЕ 12 СПОРНЫХ — сторож долга 171 (заход 7.324).
+ *
+ * Список — `docs/word-bank-batch-05-proposal.md` (таблицы «Итог» — 150 строк, «Отложено» — 44). Решение владельца
+ * (задание 7.324): «утверждаю» для всех слов, КРОМЕ 12 спорных в начале файла (это 14 словоформ «Итога») — их в
+ * отложенные. Вторая, независимая проверка захода 7.324 сняла ещё 13 слов (двусмысленное в Мексике, перевод не той
+ * формы, что в рассказах) — тоже в отложенные, раздел «Решение владельца» документа. Поправок перевода нет: файл
+ * обязан совпасть с таблицей знак в знак за вычетом этих двух списков.
+ */
+const OWNER_DEFERRED_5 = ["работает", "играет", "играл", "сезона", "пирог", "мужик", "мастер", "мастера", "снимок", "поле", "раза", "должен", "получается", "расстроилась"];
+const RECHECK_DEFERRED_5 = ["собаку", "варежку", "небольшой", "двора", "против", "старой", "каждой", "которой", "которых", "трёх", "фотографии", "квартире", "глаза"];
+
+describe("партия 5 своего банка = список 7.323, утверждённый владельцем 29.11.2026 кроме 12 спорных (долг 171)", () => {
+  const batch = WORD_BANK_BATCHES.find((b) => b.batch === 5)!;
+  const { accepted, deferred } = proposalTables("docs/word-bank-batch-05-proposal.md");
+  const off = [...OWNER_DEFERRED_5, ...RECHECK_DEFERRED_5];
+
+  it("документ разобран целиком: 150 принятых, 44 отложенных; 14 + 13 сняты, записано 123", () => {
+    expect(batch, "партии 5 нет в WORD_BANK_BATCHES").toBeTruthy();
+    expect(accepted.length).toBe(150);
+    expect(deferred.length).toBe(44);
+    expect(off.every((w) => accepted.some((r) => r.word === w)), "снятое слово не из «Итога»").toBe(true);
+    expect(new Set(off).size).toBe(27);
+    expect(batch.entries.length).toBe(123);
+    expect(batch.rule).toBe("owner-approved");
+    expect(batch.approval?.list).toBe("docs/word-bank-batch-05-proposal.md");
+    expect(batch.approval?.date).toBe("2026-11-29");
+    expect(batch.approval?.corrections).toEqual({});
+  });
+
+  it("каждое слово, перевод и порядок — как в утверждённом списке (без поправок)", () => {
+    const expected = accepted
+      .filter((r) => !off.includes(r.word))
+      .map((r) => ({ n: r.n, word: r.word, translation: r.translation, storyUses: r.uses }));
+    const actual = batch.entries.map((e) => ({ n: e.n, word: e.word, translation: e.translation, storyUses: e.storyUses }));
+    expect(actual).toEqual(expected);
+  });
+
+  it("у каждого слова назван источник и отметка утверждения владельца", () => {
+    const bad: string[] = [];
+    for (const entry of batch.entries) {
+      const row = accepted.find((r) => r.n === entry.n)!;
+      const src = entry.source ?? "";
+      if (!/владельц[а-я]* 29\.11\.2026/.test(src)) bad.push(`${entry.word}: нет отметки владельца`);
+      const base = row.source.replace("форма — агент", "форма предложена агентом");
+      if (!src.startsWith(base)) bad.push(`${entry.word}: источник «${src}» ≠ списку «${row.source}»`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("44 отложенных списка, 12 спорных и 13 снятых перепроверкой не попали ни в одну партию", () => {
+    const keys = new Set(all.map((e) => e.word));
+    const all5 = [...deferred, ...off];
+    expect(all5.filter((w) => keys.has(w))).toEqual([]);
+    expect(all5.every((w) => lookupBatchKey(w) === null)).toBe(true);
+    expect(batch.rejected.map((r) => r.word).sort()).toEqual([...all5].sort());
+  });
+
+  it("решение владельца и снятые перепроверкой записаны в документе списка", () => {
+    const doc = readFileSync("docs/word-bank-batch-05-proposal.md", "utf-8");
+    const decision = doc.slice(doc.indexOf("## Решение владельца"));
+    expect(doc.includes("## Решение владельца")).toBe(true);
+    for (const w of off) expect(decision.includes(`«${w}»`), `${w} не названо в решении`).toBe(true);
   });
 });
