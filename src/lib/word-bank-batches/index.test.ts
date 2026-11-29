@@ -105,6 +105,12 @@ describe("партии своего банка переводов (долг 171)
     expect(row3, `проба партии 3 «${probe3}» не из партии 3`).toBeTruthy();
     expect(lookupBatchKey(probe3 as string)).toBe(row3!.translation);
     expect(token3).toBe(`"translation":${JSON.stringify(row3!.translation)},"source":"lesson"`);
+    const probe4 = /const WORD_BANK_PROBE_4 = "([^"]+)"/.exec(smoke)?.[1];
+    const token4 = /const WORD_BANK_PROBE_4_TOKEN = '([^']+)'/.exec(smoke)?.[1];
+    const row4 = WORD_BANK_BATCHES.find((b) => b.batch === 4)!.entries.find((e) => e.word === probe4);
+    expect(row4, `проба партии 4 «${probe4}» не из партии 4`).toBeTruthy();
+    expect(lookupBatchKey(probe4 as string)).toBe(row4!.translation);
+    expect(token4).toBe(`"translation":${JSON.stringify(row4!.translation)},"source":"lesson"`);
   });
 });
 
@@ -272,5 +278,68 @@ describe("партия 3 своего банка = список, утвержд�
 
   it("«coger» нет ни в одном переводе партий (в Мексике — грубое слово)", () => {
     expect(all.filter((e) => /\bcoger\b|\bcog[eií]/i.test(e.translation)).map((e) => e.word)).toEqual([]);
+  });
+});
+
+/**
+ * ПАРТИЯ 4 = ФОРМЫ «БРАТЬ / ВЗЯТЬ» ПО ЗАДАНИЮ ВЛАДЕЛЬЦА 7.323 — сторож долга 171.
+ *
+ * Владелец в задании 7.323 (29.11.2026) сам назвал слова и правило перевода:
+ * «формы «брать / взять» с переводом через tomar / agarrar, без coger». Список —
+ * `docs/word-bank-batch-04-proposal.md` (таблицы «Итог» — 26 строк, «Отложено» —
+ * 5 возвратных многозначных форм). Тест читает таблицы и требует совпадения файла
+ * знак в знак — как у партий 2 и 3, — и сверх того: каждая строка — форма брать/взять,
+ * каждый перевод — tomar И agarrar.
+ */
+describe("партия 4 своего банка = формы «брать / взять» через tomar / agarrar (задание владельца 7.323)", () => {
+  const batch = WORD_BANK_BATCHES.find((b) => b.batch === 4)!;
+  const { accepted, deferred } = proposalTables("docs/word-bank-batch-04-proposal.md");
+
+  it("документ разобран целиком: 26 принятых, 5 отложенных (пустой разбор — красный)", () => {
+    expect(batch, "партии 4 нет в WORD_BANK_BATCHES").toBeTruthy();
+    expect(accepted.length).toBe(26);
+    expect(deferred.length).toBe(5);
+    expect(batch.rule).toBe("owner-approved");
+    expect(batch.approval?.list).toBe("docs/word-bank-batch-04-proposal.md");
+    expect(batch.approval?.date).toBe("2026-11-29");
+    expect(batch.approval?.corrections).toEqual({});
+  });
+
+  it("каждое слово, перевод и порядок — как в списке", () => {
+    const expected = accepted.map((r) => ({ n: r.n, word: r.word, translation: r.translation, storyUses: r.uses }));
+    const actual = batch.entries.map((e) => ({ n: e.n, word: e.word, translation: e.translation, storyUses: e.storyUses }));
+    expect(actual).toEqual(expected);
+  });
+
+  it("только формы брать/взять, перевод — tomar и agarrar, у каждой строки — карточка-источник и отметка задания", () => {
+    const bad: string[] = [];
+    for (const entry of batch.entries) {
+      const row = accepted.find((r) => r.n === entry.n)!;
+      const src = entry.source ?? "";
+      if (!/^(бер|бра|взя|возьм)/.test(entry.word)) bad.push(`${entry.word}: не форма брать/взять`);
+      if (!/\btom/.test(entry.translation) || !/\bagarr/.test(entry.translation)) {
+        // Причастие и деепричастие — одно слово: «tomada», «que tomó», «tomando, tras tomar».
+        if (!["взятая", "взявшая", "взяв"].includes(entry.word)) bad.push(`${entry.word}: «${entry.translation}» — не tomar + agarrar`);
+        else if (!/\btom/.test(entry.translation)) bad.push(`${entry.word}: «${entry.translation}» — не tomar`);
+      }
+      if (!src.includes("по заданию владельца 7.323 (29.11.2026)")) bad.push(`${entry.word}: нет отметки задания владельца`);
+      const base = row.source.replace("форма — агент", "форма предложена агентом");
+      if (!src.startsWith(base)) bad.push(`${entry.word}: источник «${src}» ≠ списку «${row.source}»`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("«берёт» и «взял» остаются в партии 3; начальные формы — у карточек, не в партиях", () => {
+    expect(batch.entries.some((e) => e.word === "берёт" || e.word === "взял")).toBe(false);
+    expect(lookupBatchKey("берёт")).toBe("toma, agarra");
+    expect(lookupBatchKey("брать")).toBeNull();
+    expect(lookupBatchKey("взять")).toBeNull();
+  });
+
+  it("5 отложенных возвратных форм не попали ни в одну партию", () => {
+    const keys = new Set(all.map((e) => e.word));
+    expect(deferred.filter((w) => keys.has(w))).toEqual([]);
+    expect(deferred.every((w) => lookupBatchKey(w) === null)).toBe(true);
+    expect(batch.rejected.map((r) => r.word).sort()).toEqual([...deferred].sort());
   });
 });
