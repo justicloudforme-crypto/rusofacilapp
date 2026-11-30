@@ -156,6 +156,11 @@ const WORD_BANK_PROBE_6_TOKENS = [
  *  перевода живёт на CDN до 7 дней; выкат сбрасывает кеш, и проба видит новое значение из карточки. */
 const VAREZHKI_PROBE = "варежки";
 const VAREZHKI_PROBE_TOKEN = '"translation":"mitones","source":"flashcard"';
+/** Карточка «митенки» (решение владельца 30.11.2026, заход 7.327): «mitones, guantes sin dedos» →
+ *  «guantes sin dedos», чтобы «варежки» и «митенки» не переводились одинаково. Запись в боевую базу —
+ *  `prisma/run-7327/fix-manopla.mjs`; ответ живёт на CDN до 7 дней, выкат сбрасывает кеш. */
+const MITENKI_PROBE = "митенки";
+const MITENKI_PROBE_TOKEN = '"translation":"guantes sin dedos","source":"flashcard"';
 
 function dictionary(lang) {
   return JSON.parse(readFileSync(`src/dictionaries/${lang}.json`, "utf-8"));
@@ -226,6 +231,11 @@ export function targets() {
       name: "карточка «варежки» без «manoplas» (7.326)",
       path: `/api/dictionary/translate?word=${encodeURIComponent(VAREZHKI_PROBE)}`,
       json: { contains: VAREZHKI_PROBE_TOKEN, status: 200 },
+    },
+    {
+      name: "карточка «митенки» — «guantes sin dedos» (7.327)",
+      path: `/api/dictionary/translate?word=${encodeURIComponent(MITENKI_PROBE)}`,
+      json: { contains: MITENKI_PROBE_TOKEN, status: 200 },
     },
   ];
 }
