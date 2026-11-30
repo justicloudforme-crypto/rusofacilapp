@@ -151,6 +151,11 @@ const WORD_BANK_PROBE_6_TOKENS = [
   '"translation":"perro (acus.)","source":"lesson"',
   '"translation":"pequeño, pequeña","source":"lesson"',
 ];
+/** Карточка «варежки» (решение владельца 29.11.2026, заход 7.326): «manoplas» убрано из перевода
+ *  (в Мексике manopla — кастет), запись в боевую базу — `prisma/run-7326/fix-varezhki-card.mjs`. Ответ
+ *  перевода живёт на CDN до 7 дней; выкат сбрасывает кеш, и проба видит новое значение из карточки. */
+const VAREZHKI_PROBE = "варежки";
+const VAREZHKI_PROBE_TOKEN = '"translation":"mitones","source":"flashcard"';
 
 function dictionary(lang) {
   return JSON.parse(readFileSync(`src/dictionaries/${lang}.json`, "utf-8"));
@@ -217,6 +222,11 @@ export function targets() {
       path: `/api/dictionary/translate?word=${encodeURIComponent(word)}`,
       json: { contains: WORD_BANK_PROBE_6_TOKENS[i], status: 200 },
     })),
+    {
+      name: "карточка «варежки» без «manoplas» (7.326)",
+      path: `/api/dictionary/translate?word=${encodeURIComponent(VAREZHKI_PROBE)}`,
+      json: { contains: VAREZHKI_PROBE_TOKEN, status: 200 },
+    },
   ];
 }
 
