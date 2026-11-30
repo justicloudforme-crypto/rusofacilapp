@@ -4,6 +4,7 @@ import batch02 from "./batch-02.json";
 import batch03 from "./batch-03.json";
 import batch04 from "./batch-04.json";
 import batch05 from "./batch-05.json";
+import batch06 from "./batch-06.json";
 
 /**
  * ПАРТИИ СВОЕГО БАНКА ПЕРЕВОДОВ, которые живут в коде, а не в базе
@@ -36,6 +37,9 @@ import batch05 from "./batch-05.json";
  *     («через tomar / agarrar, без coger») владелец назвал сам в задании 7.323.
  *     Партия 5 (7.324) — список 7.323, утверждён владельцем 29.11.2026 кроме 12
  *     спорных слов; ещё 13 слов сняты второй проверкой захода — всё это в `rejected`.
+ *     Партия 6 (7.325) — по схеме партии 5: владелец 30.11.2026 заранее утвердил всё, что прошло
+ *     вторую, независимую проверку; сомнительное — в `rejected`. В ней же 4 слова, снятые в 7.324,
+ *     возвращены с исправленным переводом (собаку, варежку, небольшой, фотографии).
  * Выдуманный или «поправленный» перевод в обоих случаях роняет `npm run test`.
  *
  * ФОРМЫ СЛОВА. Банк сличает словоформу как она напечатана (правило
@@ -68,7 +72,7 @@ export interface Batch {
   rejected: { word: string; count: number; reason: string }[];
 }
 
-export const WORD_BANK_BATCHES: readonly Batch[] = [batch01 as Batch, batch02 as Batch, batch03 as Batch, batch04 as Batch, batch05 as Batch];
+export const WORD_BANK_BATCHES: readonly Batch[] = [batch01 as Batch, batch02 as Batch, batch03 as Batch, batch04 as Batch, batch05 as Batch, batch06 as Batch];
 
 /** Ключ → перевод по всем партиям. Первая партия, назвавшая ключ, выигрывает. */
 const BATCH_MAP: ReadonlyMap<string, string> = (() => {
