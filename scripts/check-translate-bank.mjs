@@ -266,7 +266,7 @@ function plant() {
   );
   planted(
     READER,
-    "      cacheTranslation(word, shown);",
+    "      cacheTranslation(word, clean);",
     "",
     "подсадка: ответ словаря не кладётся в кэш — поймано",
     "не кладётся в кэш",
