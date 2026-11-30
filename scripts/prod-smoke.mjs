@@ -140,6 +140,17 @@ const WORD_BANK_PROBE_5_TOKENS = [
   '"translation":"departamento (acus.)","source":"lesson"',
   '"translation":"recordó, se acordó (masc.)","source":"lesson"',
 ];
+/** Слова шестой партии (заход 7.325, решение владельца 30.11.2026: утверждено всё, что прошло вторую
+ *  проверку, `batch-06.json`): до партии внешний переводчик отвечал «недавно» → «recientemente», «курьер» →
+ *  «Mensajero», а два слова, возвращённых из отложенных партии 5 с исправленным переводом, — «собаку» →
+ *  «un perro», «небольшой» → «diminuto»; проба видит утверждённый перевод из банка (источник «lesson»). */
+const WORD_BANK_PROBE_6 = ["недавно", "курьер", "собаку", "небольшой"];
+const WORD_BANK_PROBE_6_TOKENS = [
+  '"translation":"recientemente, hace poco","source":"lesson"',
+  '"translation":"repartidor, mensajero","source":"lesson"',
+  '"translation":"perro (acus.)","source":"lesson"',
+  '"translation":"pequeño, pequeña","source":"lesson"',
+];
 
 function dictionary(lang) {
   return JSON.parse(readFileSync(`src/dictionaries/${lang}.json`, "utf-8"));
@@ -200,6 +211,11 @@ export function targets() {
       name: `перевод слова из партии 5 своего банка («${word}»)`,
       path: `/api/dictionary/translate?word=${encodeURIComponent(word)}`,
       json: { contains: WORD_BANK_PROBE_5_TOKENS[i], status: 200 },
+    })),
+    ...WORD_BANK_PROBE_6.map((word, i) => ({
+      name: `перевод слова из партии 6 своего банка («${word}»)`,
+      path: `/api/dictionary/translate?word=${encodeURIComponent(word)}`,
+      json: { contains: WORD_BANK_PROBE_6_TOKENS[i], status: 200 },
     })),
   ];
 }
