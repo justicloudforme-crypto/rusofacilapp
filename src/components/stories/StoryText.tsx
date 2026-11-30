@@ -19,6 +19,7 @@ import { isHomograph } from "@/lib/story-word-pick";
 import { askWordAudio, preloadWordClip, wordAudioKey } from "@/lib/word-audio-answers";
 import { cacheTranslation, cacheTranslations, readCachedTranslation, unknownWords } from "@/lib/translation-store";
 import { replaceCoger } from "@/lib/no-coger-filter";
+import { replaceManopla } from "@/lib/no-manopla-filter";
 import {
   clearNativeMediaSession,
   nativeArtworkSrc,
@@ -1312,7 +1313,8 @@ export default function StoryText({
     // «coger» → «agarrar» НА ПОКАЗЕ (7.320): память вкладки могла запомнить
     // ответ, полученный до фильтра на сервере.
     const remembered = readCachedTranslation(word);
-    const cached = remembered ? replaceCoger(remembered, { russian: word }) : null;
+    // «manopla» → «mitón» (7.327) — так же, на показе.
+    const cached = remembered ? replaceManopla(replaceCoger(remembered, { russian: word }), { russian: word }) : null;
     setTranslation(cached ? { status: "done", translation: cached } : { status: "loading" });
     setWordAudio({ status: "loading" });
     // Озвучка и перевод спрашиваются НЕЗАВИСИМО: перевод ходит во внешний
@@ -1388,8 +1390,9 @@ export default function StoryText({
       // На показе, а не только на сервере (7.320): ответ мог прийти из
       // недельной копии грани Vercel, браузера или кеша воркера `apis`.
       const shown = replaceCoger(data.translation, { russian: word });
-      setTranslation({ status: "done", translation: shown });
-      cacheTranslation(word, shown);
+      const clean = replaceManopla(shown, { russian: word });
+      setTranslation({ status: "done", translation: clean });
+      cacheTranslation(word, clean);
     } catch {
       // Долг 360. Сюда попадает только ОТКАЗ САМОГО ЗАПРОСА: ответ сервера,
       // даже 502, приходит выше, в `!res.ok`, и говорит прежней фразой.
