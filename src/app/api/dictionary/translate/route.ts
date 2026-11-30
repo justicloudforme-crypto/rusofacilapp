@@ -4,6 +4,7 @@ import { lookupWordBankOne } from "@/lib/word-bank";
 import { pickMyMemoryTranslation, type MyMemoryPayload } from "@/lib/mymemory-refusal";
 import { TRANSLATION_CACHE_CONTROL, TRANSLATION_ERROR_CACHE_CONTROL } from "@/lib/translation-cache";
 import { replaceCoger } from "@/lib/no-coger-filter";
+import { replaceManopla } from "@/lib/no-manopla-filter";
 
 /**
  * Перевод ОДНОГО слова для карточки тапа в рассказе.
@@ -73,7 +74,10 @@ export async function GET(request: NextRequest) {
     // в кеши до этого, чистит карточка на показе (`StoryText`).
     const picked = pickMyMemoryTranslation(data);
     const translation = picked ? replaceCoger(picked, { russian: word }) : picked;
-    if (!translation) {
+    // «manopla» в Мексике — кастет или бейсбольная перчатка (решение владельца
+    // 30.11.2026, 7.327): наружу — только «mitón / mitones».
+    const clean = translation ? replaceManopla(translation, { russian: word }) : translation;
+    if (!clean) {
       // Сюда попадают ОБА случая, и различать их для ученика незачем:
       // «сервис отказал» (квота, 429, предупреждение вместо перевода) и
       // «перевода нет». В обоих карточка скажет то же самое на его языке.
@@ -84,7 +88,7 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json(
-      { word, translation, source: "mymemory" },
+      { word, translation: clean, source: "mymemory" },
       { headers: { "Cache-Control": TRANSLATION_CACHE_CONTROL } },
     );
   } catch {
