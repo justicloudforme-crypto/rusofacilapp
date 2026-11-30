@@ -122,6 +122,18 @@ describe("партии своего банка переводов (долг 171)
       expect(lookupBatchKey(w)).toBe(row5!.translation);
       expect(tokens5[i]).toBe(`"translation":${JSON.stringify(row5!.translation)},"source":"lesson"`);
     });
+    const words6 = JSON.parse(/const WORD_BANK_PROBE_6 = (\[[^\]]+\]);/.exec(smoke)?.[1] ?? "[]") as string[];
+    const tokens6 = [...(/const WORD_BANK_PROBE_6_TOKENS = \[([\s\S]*?)\];/.exec(smoke)?.[1] ?? "").matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(words6.length, "пробы партии 6 в prod-smoke.mjs не найдены").toBeGreaterThanOrEqual(3);
+    expect(tokens6.length).toBe(words6.length);
+    const batch6 = WORD_BANK_BATCHES.find((b) => b.batch === 6)!;
+    expect(words6.some((w) => RETURNED_6.includes(w)), "среди проб партии 6 нет возвращённого слова").toBe(true);
+    words6.forEach((w, i) => {
+      const row6 = batch6.entries.find((e) => e.word === w);
+      expect(row6, `проба партии 6 «${w}» не из партии 6`).toBeTruthy();
+      expect(lookupBatchKey(w)).toBe(row6!.translation);
+      expect(tokens6[i]).toBe(`"translation":${JSON.stringify(row6!.translation)},"source":"lesson"`);
+    });
   });
 });
 
@@ -365,6 +377,8 @@ describe("партия 4 своего банка = формы «брать / в�
  * обязан совпасть с таблицей знак в знак за вычетом этих двух списков.
  */
 const OWNER_DEFERRED_5 = ["работает", "играет", "играл", "сезона", "пирог", "мужик", "мастер", "мастера", "снимок", "поле", "раза", "должен", "получается", "расстроилась"];
+/** 4 из 13 снятых перепроверкой 7.324 возвращены в партию 6 с исправленным переводом (задание владельца 7.325). */
+const RETURNED_6 = ["собаку", "варежку", "небольшой", "фотографии"];
 const RECHECK_DEFERRED_5 = ["собаку", "варежку", "небольшой", "двора", "против", "старой", "каждой", "которой", "которых", "трёх", "фотографии", "квартире", "глаза"];
 
 describe("партия 5 своего банка = список 7.323, утверждённый владельцем 29.11.2026 кроме 12 спорных (долг 171)", () => {
@@ -405,12 +419,19 @@ describe("партия 5 своего банка = список 7.323, утве�
     expect(bad).toEqual([]);
   });
 
-  it("44 отложенных списка, 12 спорных и 13 снятых перепроверкой не попали ни в одну партию", () => {
-    const keys = new Set(all.map((e) => e.word));
+  it("44 отложенных списка, 12 спорных и 13 снятых перепроверкой не попали ни в одну партию (кроме 4, возвращённых в партию 6)", () => {
     const all5 = [...deferred, ...off];
-    expect(all5.filter((w) => keys.has(w))).toEqual([]);
-    expect(all5.every((w) => lookupBatchKey(w) === null)).toBe(true);
+    const stillOff = all5.filter((w) => !RETURNED_6.includes(w));
+    const keys = new Set(all.map((e) => e.word));
+    expect(stillOff.filter((w) => keys.has(w))).toEqual([]);
+    expect(stillOff.every((w) => lookupBatchKey(w) === null)).toBe(true);
     expect(batch.rejected.map((r) => r.word).sort()).toEqual([...all5].sort());
+    // возвращённые (задание 7.325) — только из снятых перепроверкой и только в партии 6
+    expect(RETURNED_6.every((w) => RECHECK_DEFERRED_5.includes(w))).toBe(true);
+    for (const w of RETURNED_6) {
+      const holders = WORD_BANK_BATCHES.filter((b) => b.entries.some((e) => e.word === w)).map((b) => b.batch);
+      expect(holders, w).toEqual([6]);
+    }
   });
 
   it("решение владельца и снятые перепроверкой записаны в документе списка", () => {
@@ -418,5 +439,67 @@ describe("партия 5 своего банка = список 7.323, утве�
     const decision = doc.slice(doc.indexOf("## Решение владельца"));
     expect(doc.includes("## Решение владельца")).toBe(true);
     for (const w of off) expect(decision.includes(`«${w}»`), `${w} не названо в решении`).toBe(true);
+  });
+});
+
+/**
+ * ПАРТИЯ 6 — по схеме партии 5, утверждена владельцем заранее (задание 7.325, 30.11.2026): в банк — всё, что прошло
+ * вторую, независимую проверку, сомнительное — в отложенные. Список — `docs/word-bank-batch-06-proposal.md`
+ * (таблицы «Итог» — 150 строк, «Отложено» — 33). Файл обязан совпасть с «Итогом» знак в знак; ни одно отложенное
+ * слово не попадает ни в одну партию; «coger», «perra», «manopla» — нигде.
+ */
+describe("партия 6 своего банка = список 7.325, утверждённый владельцем заранее (долг 171)", () => {
+  const batch = WORD_BANK_BATCHES.find((b) => b.batch === 6)!;
+  const { accepted, deferred } = proposalTables("docs/word-bank-batch-06-proposal.md");
+
+  it("документ разобран целиком: 150 принятых, 33 отложенных (пустой разбор — красный)", () => {
+    expect(batch, "партии 6 нет в WORD_BANK_BATCHES").toBeTruthy();
+    expect(accepted.length).toBe(150);
+    expect(deferred.length).toBe(33);
+    expect(batch.entries.length).toBe(150);
+    expect(batch.rule).toBe("owner-approved");
+    expect(batch.approval?.list).toBe("docs/word-bank-batch-06-proposal.md");
+    expect(batch.approval?.date).toBe("2026-11-30");
+    expect(batch.approval?.corrections).toEqual({});
+  });
+
+  it("каждое слово, перевод, порядок и источник — как в списке, у каждого отметка второй проверки и владельца", () => {
+    const expected = accepted.map((r) => ({ n: r.n, word: r.word, translation: r.translation, storyUses: r.uses }));
+    const actual = batch.entries.map((e) => ({ n: e.n, word: e.word, translation: e.translation, storyUses: e.storyUses }));
+    expect(actual).toEqual(expected);
+    const bad: string[] = [];
+    for (const entry of batch.entries) {
+      const row = accepted.find((r) => r.n === entry.n)!;
+      const src = entry.source ?? "";
+      if (!src.startsWith(row.source)) bad.push(`${entry.word}: источник «${src}» ≠ списку «${row.source}»`);
+      if (!/вторую проверку, утверждён владельцем заранее 30\.11\.2026/.test(src)) bad.push(`${entry.word}: нет отметки`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("33 отложенных слова партии 6 не попали ни в одну партию; в rejected — ровно они", () => {
+    const keys = new Set(all.map((e) => e.word));
+    expect(deferred.filter((w) => keys.has(w))).toEqual([]);
+    expect(deferred.every((w) => lookupBatchKey(w) === null)).toBe(true);
+    expect(batch.rejected.map((r) => r.word).sort()).toEqual([...deferred].sort());
+  });
+
+  it("4 возвращённых слова — в партии 6 с исправленным переводом, без perra / manopla", () => {
+    const row = (w: string) => batch.entries.find((e) => e.word === w)?.translation;
+    expect(row("собаку")).toBe("perro (acus.)");
+    expect(row("небольшой")).toBe("pequeño, pequeña");
+    expect(RETURNED_6.every((w) => /возвращено из отложенных партии 5/.test(batch.entries.find((e) => e.word === w)?.source ?? ""))).toBe(true);
+    expect(batch.entries.filter((e) => /\bperra|manopla/i.test(e.translation)).map((e) => e.word)).toEqual([]);
+  });
+
+  it("«coger» нет ни в одной строке партии 6", () => {
+    expect(batch.entries.filter((e) => /\bcog|\bcoj[aeoií]/i.test(e.translation)).map((e) => e.word)).toEqual([]);
+  });
+
+  it("решение владельца записано в документе списка", () => {
+    const doc = readFileSync("docs/word-bank-batch-06-proposal.md", "utf-8");
+    expect(doc.includes("## Решение владельца")).toBe(true);
+    const decision = doc.slice(doc.indexOf("## Решение владельца"));
+    for (const w of RETURNED_6) expect(decision.includes(`«${w}»`), `${w} не названо`).toBe(true);
   });
 });
