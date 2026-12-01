@@ -145,6 +145,17 @@ describe("партии своего банка переводов (долг 171)
       expect(lookupBatchKey(w)).toBe(row7!.translation);
       expect(tokens7[i]).toBe(`"translation":${JSON.stringify(row7!.translation)},"source":"lesson"`);
     });
+    const words8 = JSON.parse(/const WORD_BANK_PROBE_8 = (\[[^\]]+\]);/.exec(smoke)?.[1] ?? "[]") as string[];
+    const tokens8 = [...(/const WORD_BANK_PROBE_8_TOKENS = \[([\s\S]*?)\];/.exec(smoke)?.[1] ?? "").matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    expect(words8.length, "пробы партии 8 в prod-smoke.mjs не найдены").toBeGreaterThanOrEqual(3);
+    expect(tokens8.length).toBe(words8.length);
+    const batch8 = WORD_BANK_BATCHES.find((b) => b.batch === 8)!;
+    words8.forEach((w, i) => {
+      const row8 = batch8.entries.find((e) => e.word === w);
+      expect(row8, `проба партии 8 «${w}» не из партии 8`).toBeTruthy();
+      expect(lookupBatchKey(w)).toBe(row8!.translation);
+      expect(tokens8[i]).toBe(`"translation":${JSON.stringify(row8!.translation)},"source":"lesson"`);
+    });
   });
 });
 
@@ -575,6 +586,71 @@ describe("партия 7 своего банка = список 7.328, утве�
 
   it("решение владельца записано в документе списка", () => {
     const doc = readFileSync("docs/word-bank-batch-07-proposal.md", "utf-8");
+    expect(doc.includes("## Решение владельца")).toBe(true);
+  });
+});
+
+/**
+ * ПАРТИЯ 8 — по правилам партии 7, утверждена владельцем заранее (задание 7.329, 30.11.2026): вторую проверку делает
+ * агент, всё прошедшее её — в банк, сомнительное (в т. ч. странное или грубое в Мексике) — в отложенные с причиной.
+ * Список — `docs/word-bank-batch-08-proposal.md` (таблицы «Итог» — 150 строк, «Отложено» — 35). Файл обязан совпасть
+ * с «Итогом» знак в знак; 11 кандидатов из записи 7.328 — в партии; отложенные — ни в одной партии; «coger», «perra»,
+ * «manopla», «zorra», «huevo» — нигде; испанские «bocadillo», «tarta», «chaqueta» (так в Испании) — нигде.
+ */
+const CANDIDATES_8 = ["страны", "пытался", "стоя", "берегу", "страницу", "итоге", "стране", "поговорить", "передать", "репутацию", "следующее"];
+
+describe("партия 8 своего банка = список 7.329, утверждённый владельцем заранее (долг 171)", () => {
+  const batch = WORD_BANK_BATCHES.find((b) => b.batch === 8)!;
+  const { accepted, deferred } = proposalTables("docs/word-bank-batch-08-proposal.md");
+
+  it("документ разобран целиком: 150 принятых, 35 отложенных (пустой разбор — красный)", () => {
+    expect(batch, "партии 8 нет в WORD_BANK_BATCHES").toBeTruthy();
+    expect(accepted.length).toBe(150);
+    expect(deferred.length).toBe(35);
+    expect(batch.entries.length).toBe(150);
+    expect(batch.rule).toBe("owner-approved");
+    expect(batch.approval?.list).toBe("docs/word-bank-batch-08-proposal.md");
+    expect(batch.approval?.date).toBe("2026-11-30");
+    expect(batch.approval?.corrections).toEqual({});
+  });
+
+  it("каждое слово, перевод, порядок и источник — как в списке, у каждого отметка второй проверки и владельца", () => {
+    const expected = accepted.map((r) => ({ n: r.n, word: r.word, translation: r.translation, storyUses: r.uses }));
+    const actual = batch.entries.map((e) => ({ n: e.n, word: e.word, translation: e.translation, storyUses: e.storyUses }));
+    expect(actual).toEqual(expected);
+    const bad: string[] = [];
+    for (const entry of batch.entries) {
+      const row = accepted.find((r) => r.n === entry.n)!;
+      const src = entry.source ?? "";
+      if (!src.startsWith(row.source)) bad.push(`${entry.word}: источник «${src}» ≠ списку «${row.source}»`);
+      if (!/вторую проверку, утверждён владельцем заранее 30\.11\.2026/.test(src)) bad.push(`${entry.word}: нет отметки`);
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("11 кандидатов из записи 7.328 — в партии 8 с отметкой", () => {
+    for (const w of CANDIDATES_8) {
+      const e = batch.entries.find((x) => x.word === w);
+      expect(e, `${w} нет в партии 8`).toBeTruthy();
+      expect(e!.source).toMatch(/кандидат партии 8 из записи 7\.328/);
+    }
+  });
+
+  it("35 отложенных слов партии 8 не попали ни в одну партию; в rejected — ровно они, у каждого причина", () => {
+    const keys = new Set(all.map((e) => e.word));
+    expect(deferred.filter((w) => keys.has(w))).toEqual([]);
+    expect(deferred.every((w) => lookupBatchKey(w) === null)).toBe(true);
+    expect(batch.rejected.map((r) => r.word).sort()).toEqual([...deferred].sort());
+    expect(batch.rejected.filter((r) => r.reason.trim().length < 10).map((r) => r.word)).toEqual([]);
+  });
+
+  it("ни грубых в Мексике, ни испанских-только слов нет ни в одной строке партии 8", () => {
+    const bad = /\bcog|\bcoj[aeoií]|\bperra|manopla|\bzorra|\bhuev|bocadillo|\btarta\b|chaqueta/i;
+    expect(batch.entries.filter((e) => bad.test(e.translation)).map((e) => e.word)).toEqual([]);
+  });
+
+  it("решение владельца записано в документе списка", () => {
+    const doc = readFileSync("docs/word-bank-batch-08-proposal.md", "utf-8");
     expect(doc.includes("## Решение владельца")).toBe(true);
   });
 });
