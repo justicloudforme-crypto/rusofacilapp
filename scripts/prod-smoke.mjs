@@ -162,6 +162,17 @@ const WORD_BANK_PROBE_7_TOKENS = [
   '"translation":"libreta","source":"lesson"',
   '"translation":"sala (gen./dat./prep.)","source":"lesson"',
 ];
+/** Слова восьмой партии (заход 7.329, решение владельца: утверждено всё, что прошло вторую проверку,
+ *  `batch-08.json`): до партии внешний переводчик отвечал «бутерброд» → «bocadillo» (так в Испании, в Мексике —
+ *  sándwich), «торт» → «tarta» (в Мексике — pastel), «куртку» → «una chaqueta» (в Мексике — chamarra), «итоге» →
+ *  «total» (неверно: «в итоге» = al final); проба видит утверждённый перевод из банка (источник «lesson»). */
+const WORD_BANK_PROBE_8 = ["бутерброд", "торт", "куртку", "итоге"];
+const WORD_BANK_PROBE_8_TOKENS = [
+  '"translation":"sándwich","source":"lesson"',
+  '"translation":"pastel","source":"lesson"',
+  '"translation":"chamarra (acus.)","source":"lesson"',
+  '"translation":"al final, finalmente (в итоге)","source":"lesson"',
+];
 /** Карточка «варежки» (решение владельца 29.11.2026, заход 7.326): «manoplas» убрано из перевода
  *  (в Мексике manopla — кастет), запись в боевую базу — `prisma/run-7326/fix-varezhki-card.mjs`. Ответ
  *  перевода живёт на CDN до 7 дней; выкат сбрасывает кеш, и проба видит новое значение из карточки. */
@@ -242,6 +253,11 @@ export function targets() {
       name: `перевод слова из партии 7 своего банка («${word}»)`,
       path: `/api/dictionary/translate?word=${encodeURIComponent(word)}`,
       json: { contains: WORD_BANK_PROBE_7_TOKENS[i], status: 200 },
+    })),
+    ...WORD_BANK_PROBE_8.map((word, i) => ({
+      name: `перевод слова из партии 8 своего банка («${word}»)`,
+      path: `/api/dictionary/translate?word=${encodeURIComponent(word)}`,
+      json: { contains: WORD_BANK_PROBE_8_TOKENS[i], status: 200 },
     })),
     {
       name: "карточка «варежки» без «manoplas» (7.326)",
