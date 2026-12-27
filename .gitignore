@@ -114,94 +114,36 @@ prisma/snapshots/
 smoke-artifacts/
 smoke-artifacts-webkit/
 
-# Рабочая заметка захода 7.216 — в коммиты не включается
-RUN-7216.md
-RUN-7218.md
+# Рабочие заметки заходов RUN-<номер>.md — в коммиты не включаются (шаблон с 7.330 вместо списка номеров)
+RUN-*.md
 
-# Рабочая заметка захода 7.219 — в коммиты не включается
-RUN-7219.md
+# Рабочий прибор захода 7.219 — в коммиты не включается
 read-prod-7219.mjs
-RUN-7220.md
-RUN-7221.md
-RUN-7222.md
 
-RUN-7223.md
-RUN-7224.md
 
-RUN-7225.md
-RUN-7226.md
-RUN-7227.md
-RUN-7228.md
 
 # Рабочий прибор захода 7.227 (офлайн-разведка) — в коммиты не включается
 recon-7227.mjs
-RUN-7229.md
 
-RUN-7230.md
 nav-7230.mjs
 probe-7230.mjs
 
-RUN-7231.md
-RUN-7232.md
 .run7232/
-RUN-7233.md
 .run7233/
-RUN-7234.md
 .run7234/
-RUN-7236.md
 .run7236/
-RUN-7237.md
 .run7237/
-RUN-7238.md
 .run7238/
 
-RUN-7239.md
 .run7239/
 scripts/prod-readonly-query.mjs
 
-RUN-7240.md
 .run7240/
-RUN-7242.md
 scripts/prod-write-7242.mjs
 .run7242/
-RUN-7243.md
 .rf7243/
-RUN-7244.md
-RUN-7245.md
-RUN-7246.md
-RUN-7247.md
-RUN-7248.md
-RUN-7249.md
-RUN-7250.md
-RUN-7251.md
-RUN-7252.md
-RUN-7253.md
-RUN-7254.md
-RUN-7255.md
 .run7255/
-RUN-7257.md
-RUN-7258.md
 .run7258/
-RUN-7259.md
 .run7259/
 
-RUN-7262.md
 .run7262/
-RUN-7264.md
-RUN-7265.md
-RUN-7266.md
-RUN-7267.md
-RUN-7271.md
-RUN-7272.md
-RUN-7273.md
-RUN-7274.md
-RUN-7275.md
-RUN-7276.md
-RUN-7278.md
-RUN-7279.md
-RUN-7281.md
-RUN-7282.md
-RUN-7292.md
-RUN-7293.md
-RUN-7305.md
-RUN-7306.md
