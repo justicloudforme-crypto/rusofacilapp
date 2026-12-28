@@ -66,8 +66,26 @@ export function violations(htmlRaw) {
   }
   // 3б) адрес без локали («/» — старт приложения) берёт язык из куки
   //     выбора `rf-lang`, а не молча испанский (заход 7.289, долг 176)
-  if (!/rf-lang=ru/.test(html) || !/document\.cookie/.test(html)) {
+  if (!/rf-lang=(?:ru|\(es\|ru\))/.test(html) || !/document\.cookie/.test(html)) {
     bad.push(`${FILE}: на адресе без локали («/», старт приложения) язык не берётся из куки rf-lang — ученик с русским интерфейсом без сети читает испанский (7.289)`);
+  }
+  if (!/navigator\.language/.test(html) || !/\^ru\\b/.test(html)) {
+    bad.push(`${FILE}: без локали в адресе и без куки язык не берётся из телефона — первый запуск с русским телефоном читает испанский (7.332)`);
+  }
+  const probe = /function probeHealth\(\)[\s\S]*?\n {8}\}\n/.exec(html)?.[0] ?? "";
+  if (!probe) {
+    bad.push(`${FILE}: функции probeHealth нет — пробы сети нет (долг 278)`);
+  } else {
+    if (!/"RF-DOWN"/.test(probe) || !/"RF-OK"/.test(probe)) {
+      bad.push(`${FILE}: probeHealth не считает ответ "RF-DOWN" ответом своего сервера — при лежащей базе приложение скажет «нет сети» (долг 421)`);
+    }
+    if (!/=== "down"\) waitForHealthy\(\)/.test(html) || !/state !== "ok"/.test(html)) {
+      bad.push(`${FILE}: при ответе "RF-DOWN" каркас не ждёт, пока база поднимется — приложение само не продолжит (долг 421, стенд 7.332)`);
+    }
+    const ms = Number(/\}, (\d+)\);\s*fetch\("\/api\/health/.exec(probe)?.[1] ?? 0);
+    if (!(ms >= 4000)) {
+      bad.push(`${FILE}: срок probeHealth ${ms} мс < 4000 — медленная база (сервер ждёт 2500) читается как «нет сети» (долг 421)`);
+    }
   }
   if (!/\.remove\(\)/.test(html)) {
     bad.push(`${FILE}: лишняя половина не убирается, а дописывается — при выключенном JS экран окажется пустым`);
@@ -174,6 +192,26 @@ function plant() {
       '<h1 lang="es" data-locale="es" data-state="error">Estás sin conexión — Вы не в сети</h1>',
     ),
     "печатают две локали разом",
+  );
+  add(
+    "подсадка 7.332: probeHealth снова судит только по response.ok (до 421)",
+    html.replace(`resolve(body.indexOf('"RF-OK"') !== -1 ? "ok" : body.indexOf('"RF-DOWN"') !== -1 ? "down" : false);`, "resolve(false);"),
+    "RF-DOWN",
+  );
+  add(
+    "подсадка 7.332: при «база лежит» каркас больше не ждёт её подъёма",
+    html.replace(/ +if \(first === "down"\) waitForHealthy\(\);\n/, "").replace(/ +if \(second === "down"\) waitForHealthy\(\);\n/, ""),
+    "не ждёт, пока база поднимется",
+  );
+  add(
+    "подсадка 7.332: срок пробы снова 2500 мс (до 421)",
+    html.replace('}, 4000);\n            fetch("/api/health', '}, 2500);\n            fetch("/api/health'),
+    "срок probeHealth 2500",
+  );
+  add(
+    "подсадка 7.332: на «/» без куки снова всегда испанский",
+    html.replace(/: \/\^ru\\b\/i\.test\(navigator\.language \|\| ""\)\s*\? "ru"\s*: "es";/, ': "es";'),
+    "из телефона",
   );
   add(
     "подсадка: шапки нет — состояние ДО захода 7.227",
