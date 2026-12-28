@@ -1234,8 +1234,51 @@ public class MainActivity extends BridgeActivity {
         // Настоящая страница нарисовалась: вторая попытка снова доступна,
         // и телефону теперь есть что показать без сети (7.228).
         mainFrameRetryUsed = false;
-        rememberSiteLoaded(url);
+        confirmRealSitePage(url);
     }
+
+    /**
+     * АДРЕС САЙТА ЕЩЁ НЕ ЗНАЧИТ «СТРАНИЦА САЙТА» (заход 7.332, долг 411).
+     *
+     * ЗАМЕР 27.12.2026 на эмуляторе, релиз с R8: удалить приложение →
+     * выключить сеть → поставить → запустить. Через 3 с на экране каркас
+     * «Guardado: 0» с пятью вкладками вместо нативного экрана первого
+     * запуска. Причина: когда главный кадр не загрузился, Chromium сам
+     * рисует свою страницу ошибки — и рисует её ПО АДРЕСУ САЙТА. Её
+     * `onPageCommitVisible`/`onPageLoaded` приходят сюда с адресом
+     * `https://rusofacilapp.com/`, и прежний код записывал по ним
+     * `everLoadedSite=true`. Через секунду лестница повторов грузила сайт
+     * снова, признак уже стоял — и клиент отдавал каркас.
+     *
+     * ЧТО ТЕПЕРЬ. Признак ставится, только если в документе есть след
+     * настоящей страницы сайта — поток `self.__next_f`, который Next.js
+     * кладёт в каждую страницу App Router. Его нет ни у страницы ошибки
+     * Chromium, ни у каркаса `offline.html`, ни у `error.html`. Проверка
+     * спрашивает ТЕКУЩИЙ документ, поэтому порядок событий webview на неё
+     * не влияет. Сторож — `npm run check:shell-ever-loaded`.
+     */
+    private void confirmRealSitePage(String url) {
+        if (siteEverLoaded || url == null || getBridge() == null) {
+            return;
+        }
+        WebView webView = getBridge().getWebView();
+        if (webView == null) {
+            return;
+        }
+        webView.post(() -> webView.evaluateJavascript(
+            REAL_SITE_PAGE_JS,
+            value -> {
+                if ("true".equals(value)) {
+                    rememberSiteLoaded(webView.getUrl());
+                }
+            }
+        ));
+    }
+
+    /** Только Next.js кладёт в страницу `self.__next_f`; страница ошибки
+     *  Chromium и оба экрана оболочки — нет. */
+    private static final String REAL_SITE_PAGE_JS =
+        "(function(){try{return !!(self.__next_f&&self.__next_f.push)}catch(e){return false}})()";
 
     /**
      * Завести следующую ступень. Пауза растёт вдвое от
