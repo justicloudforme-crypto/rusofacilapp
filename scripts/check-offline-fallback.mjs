@@ -213,7 +213,10 @@ export function judge(sources) {
     }
   }
   const note = blockAfter(activity, "private void noteScreenShown(String url)");
-  if (!note || !/rememberSiteLoaded\(url\)/.test(note)) {
+  // С 7.332 (долг 411) — через проверку документа `confirmRealSitePage(url)`:
+  // прямой вызов ставил признак и по странице ошибки Chromium. Что
+  // проверка настоящая, держит `check:shell-ever-loaded`.
+  if (!note || !/confirmRealSitePage\(url\)/.test(note)) {
     problems.push(
       `${ACTIVITY}: признак «уже открывалось» не ставится по нарисованному кадру настоящей страницы — ` +
         `значит он либо не ставится вовсе, либо ставится наугад`,
@@ -382,7 +385,7 @@ export async function main() {
       ["признак ставится по любому адресу — его поставил бы и сам экран ошибки",
         { [ACTIVITY]: sources[ACTIVITY].replace("if (site == null || !url.startsWith(site)) {", "if (site == null) {") }],
       ["признак не ставится по нарисованной настоящей странице",
-        { [ACTIVITY]: sources[ACTIVITY].replace("        rememberSiteLoaded(url);\n    }", "    }") }],
+        { [ACTIVITY]: sources[ACTIVITY].replace("        confirmRealSitePage(url);\n    }", "    }") }],
       ["каркас отдаётся при живой сети с первой попытки — подменил бы честный 404",
         { [ACTIVITY]: sources[ACTIVITY].replace("return siteEverLoaded && (mainFrameRetryUsed || deviceHasNoNetwork());", "return siteEverLoaded;") }],
       ["«нет сети» определяется не состоянием сети телефона",
