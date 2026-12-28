@@ -201,12 +201,30 @@ android {
             if (releaseKeyPresent) {
                 signingConfig signingConfigs.release
             }
-            // Объявлено явно, а не оставлено на усмотрение AGP: у разных
-            // версий плагина молчаливое значение разное. Включение R8
-            // (`true`) для оболочки над удалённым URL ничего не даёт и
-            // требует своих правил proguard — отдельный долг, не этот.
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            // R8 ВКЛЮЧЁН (долг 410, заход 7.331; решение владельца —
+            // оптимизация на Capacitor 8, переход на Capacitor 9 после
+            // февраля 2027). С февраля 2027 Play требует от сборок с DEX
+            // больше 10 МБ (у 1.0.17 — 37,3 МБ) сжатия, оптимизации и
+            // переименования кода не меньше 25 % каждого. Набор
+            // `proguard-android-optimize.txt` — оптимизирующий; прежний
+            // `proguard-android.txt` оптимизацию запрещает
+            // (-dontoptimize), и с ним «optimization» осталась бы нулём.
+            // Узкие правила keep с объяснением каждого —
+            // `proguard-rules.pro`. mapping.txt AGP кладёт в AAB сам
+            // (BUNDLE-METADATA), Play читает его оттуда.
+            //
+            // shrinkResources НАМЕРЕННО не включён: Google требует
+            // оптимизацию DEX, а не ресурсов, а заставка и звук
+            // напоминания ищутся по имени ресурса (getIdentifier) и
+            // могли бы пропасть.
+            //
+            // Выключить нельзя: `npm run check:android-r8` (в verify и CI)
+            // краснеет, если здесь не `minifyEnabled true`, если набор не
+            // оптимизирующий или если в правилах появился общий keep /
+            // -dontobfuscate / -dontoptimize / -dontshrink.
+            minifyEnabled true
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
 
             // НАТИВНЫЕ ОТЛАДОЧНЫЕ СИМВОЛЫ (заход 7.223).
             //
