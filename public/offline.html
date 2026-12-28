@@ -125,6 +125,7 @@
       body {
         margin: 0;
         min-height: 100vh;
+        min-height: 100dvh;
         display: flex;
         flex-direction: column;
         background: var(--background);
@@ -138,6 +139,21 @@
          нижняя граница. Кнопок, которым без сети нечего делать (поиск,
          аватар, переключатели), здесь нет вовсе — обещать их значило бы
          врать. ОТСТУП СВЕРХУ — под строку состояния, `pt-safe` сайта. */
+      /* ПОДЛОЖКА ПОД СТРОКОЙ СОСТОЯНИЯ (заход 7.332). Шапка каркаса не
+         закреплена, и на прокрутке текст уезжал ПОД часы и значки
+         системы (замер 720×1280, шрифт ×2). Полоса высотой в отступ
+         сверху держит этот край непрозрачным, как у сайта. */
+      body::before {
+        content: "";
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--safe-top);
+        background: var(--background);
+        z-index: 30;
+        pointer-events: none;
+      }
       header {
         display: flex;
         align-items: center;
@@ -328,8 +344,17 @@
         padding-right: var(--safe-right);
         padding-bottom: var(--safe-bottom);
       }
+      /* Крупный шрифт Android и узкий экран (заход 7.332, замер 720×1280,
+         шрифт ×2): при `flex: 1` вкладка не уже своей подписи, и пятая
+         («Mi perfil») уезжала за правый край. Теперь ширина делится
+         поровну, а длинная подпись переносится — по слогам (`hyphens`,
+         у подписей есть `lang`), и только если слогов не хватило — где
+         придётся. */
       nav.tabs a {
-        flex: 1;
+        flex: 1 1 0;
+        min-width: 0;
+        hyphens: auto;
+        overflow-wrap: anywhere;
         display: flex;
         flex-direction: column;
         align-items: center;
@@ -604,14 +629,20 @@
         // каркас вставал на «/» по-испански даже у ученика с русским
         // интерфейсом. Тогда — кука выбора языка `rf-lang` (та же, что
         // `LOCALE_COOKIE` в `src/lib/remembered-locale.ts`): каркас отдан
-        // на источнике сайта и куку видит. Нет и её — испанский.
+        // на источнике сайта и куку видит. Нет и её (первый запуск, куки
+        // стёрты) — язык телефона: русский, если телефон русский, иначе
+        // испанский (заход 7.332; тот же порядок, что правило 265 сайта:
+        // выбор человека, потом устройство, потом испанский).
+        var cookieLang = /(?:^|;\s*)rf-lang=(es|ru)(?:;|$)/.exec(document.cookie || "");
         var lang = /^\/ru(\/|$)/.test(location.pathname)
           ? "ru"
           : /^\/es(\/|$)/.test(location.pathname)
             ? "es"
-            : /(?:^|;\s*)rf-lang=ru(?:;|$)/.test(document.cookie || "")
-              ? "ru"
-              : "es";
+            : cookieLang
+              ? cookieLang[1]
+              : /^ru\b/i.test(navigator.language || "")
+                ? "ru"
+                : "es";
         document.documentElement.lang = lang;
 
         // Заголовок вкладки — тоже подпись, и она обязана говорить то же,
@@ -733,13 +764,27 @@
                 done = true;
                 resolve(false);
               }
-            }, 2500);
+            }, 4000);
             fetch("/api/health?offline-probe=" + Date.now(), { cache: "no-store" })
               .then(function (response) {
                 if (done) return;
-                done = true;
-                clearTimeout(timer);
-                resolve(response.ok);
+                if (response.ok) {
+                  done = true;
+                  clearTimeout(timer);
+                  resolve("ok");
+                  return;
+                }
+                // «Нет сети» ≠ «база лежит» (заход 7.332, долг 421; то же
+                // правило, что `isOwnHealthAnswer` воркера, 7.304): 503 с
+                // нашим "RF-DOWN" — это ответ НАШЕГО сервера, то есть сеть
+                // есть. Срок 4000 мс — больше серверных 2500 (`DB_TIMEOUT_MS`),
+                // иначе медленная база тоже читалась бы как «нет сети».
+                return response.text().then(function (body) {
+                  if (done) return;
+                  done = true;
+                  clearTimeout(timer);
+                  resolve(body.indexOf('"RF-OK"') !== -1 ? "ok" : body.indexOf('"RF-DOWN"') !== -1 ? "down" : false);
+                });
               })
               .catch(function () {
                 if (done) return;
@@ -2738,6 +2783,29 @@
           }, 5000);
         }
 
+        /**
+         * БАЗА ЛЕЖИТ — ЖДЁМ, ПОКА ПОДНИМЕТСЯ (заход 7.332, долг 421).
+         * Ответ "RF-DOWN" значит «сеть есть, сервер жив, база нет». Две
+         * перезагрузки `reloadOnce` проходят за секунды, а база лежит
+         * минутами — без этой пробы экран так и стоял бы с кнопкой
+         * (замер на стенде 27.12.2026: база вернулась, 40 с — ни одного
+         * запроса). Перезагрузка — только по "ok": при честной ошибке
+         * страницы на здоровом сервере опрос не заводится вовсе, иначе
+         * каркас перезагружал бы её каждые 5 с.
+         */
+        var waitingHealthy = null;
+        function waitForHealthy() {
+          if (waitingHealthy) return;
+          waitingHealthy = setInterval(function () {
+            probeHealth().then(function (state) {
+              if (state !== "ok") return;
+              clearInterval(waitingHealthy);
+              waitingHealthy = null;
+              if (!shellOpenedDirectly()) reloadForNetwork();
+            });
+          }, 5000);
+        }
+
         /** Надпись каркаса — когда показывать нечего (долг 278). */
         function decideMessage() {
           if (navigator.onLine === false) {
@@ -2752,6 +2820,7 @@
               // видел 20.09.2026 при живом интернете.
               show("error");
               setTimeout(reloadOnce, 1200);
+              if (first === "down") waitForHealthy();
               return;
             }
             setTimeout(function () {
@@ -2759,6 +2828,7 @@
                 if (second) {
                   show("error");
                   setTimeout(reloadOnce, 1200);
+                  if (second === "down") waitForHealthy();
                   return;
                 }
                 show("offline");
