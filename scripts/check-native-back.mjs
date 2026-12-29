@@ -22,6 +22,11 @@
 //      resuelto!» с `onClose={backToList}` — «Назад» закрыл лист и увёл
 //      с пазла на список. Перепись — по всем `onClose={…}` в `.tsx`,
 //      имя разворачивается в тело функции того же файла.
+//   5. (заход 7.333, решение владельца 27.12.2026) Перепись видит и
+//      всплывающее, что не окно: подложку «тап мимо закрывает» (элемент
+//      `fixed inset-0` с `onClick`) и меню (`role="menu"`). Карточка слова
+//      в рассказе (`StoryText.tsx`) была именно такой: ни `aria-modal`,
+//      ни портала — и «назад» уводил с рассказа (наблюдение 7.331).
 // Поведение самого стека и обработчика (закрыть верхний, остановиться;
 // без слоёв — история, без истории — выход) держит юнит-тест
 // `src/components/NativeBackButtonHandler.test.tsx`.
@@ -41,6 +46,9 @@ export const NOT_CLOSABLE = new Map([
   ["src/components/ui/Toast.tsx", "всплывающая строка сама гаснет по таймеру, закрывать нечего"],
   ["src/components/celebration/Confetti.tsx", "украшение поверх окна праздника; закрывается вместе с окном, у которого свой учёт"],
 ]);
+
+/** Что считается слоем: окно, портал, подложка «тап мимо» (7.333), меню (7.333). */
+const LAYER_MARK = /aria-modal="true"|createPortal\(|<\w+\b(?:[^<>]|=>)*\bonClick=\{(?:[^<>]|=>)*\bfixed inset-0\b|<\w+\b(?:[^<>]|=>)*\bfixed inset-0\b(?:[^<>]|=>)*\bonClick=\{|role="menu"/;
 
 function strip(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:])\/\/.*$/gm, "$1").replace(/\{\/\*[\s\S]*?\*\/\}/g, " ");
@@ -80,7 +88,7 @@ export function judge(files) {
   for (const [file, raw] of Object.entries(files)) {
     if (!file.endsWith(".tsx") || file.includes(".test.")) continue;
     const src = strip(raw);
-    if (!/aria-modal="true"|createPortal\(/.test(src)) continue;
+    if (!LAYER_MARK.test(src)) continue;
     layers++;
     if (NOT_CLOSABLE.has(file)) continue;
     if (!/useBackLayer\(/.test(src)) {
@@ -121,6 +129,10 @@ function main() {
       ["учёт закомментирован (класс 7.182)", edit("src/components/subscription/PaywallModal.tsx", /useBackLayer\(/, "// useBackLayer("), "PaywallModal.tsx"],
       ["хук перестал ставить слой", edit(HOOK, "return pushBackLayer(", "void pushBackLayer("), "хук не ставит"],
       ["НАСТОЯЩИЙ старый лист итога пазла: onClose={backToList} (как до 7.255)", edit("src/components/word-games/WordGamePlayer.tsx", "onClose={closeResult}", "onClose={backToList}"), "WordGamePlayer.tsx: <GameResultPanel onClose={backToList}>"],
+      ["НАСТОЯЩАЯ карточка слова до 7.333: StoryText без учёта «назад»", edit("src/components/stories/StoryText.tsx", /useBackLayer\(activeWord[^;]*;/, ""), "stories/StoryText.tsx"],
+      ["выпадающее меню снято с учёта (как до 7.333)", edit("src/components/ui/Dropdown.tsx", /useBackLayer\(open[^;]*;/, ""), "ui/Dropdown.tsx"],
+      ["новая подложка «тап мимо» без учёта — перепись находит её сама", { ...files, "src/components/__plant__/NewPopover.tsx": 'export default function P(){return <button onClick={()=>{}} className="fixed inset-0 z-40" />}' }, "__plant__/NewPopover.tsx"],
+      ["новое меню без учёта — перепись находит его сама", { ...files, "src/components/__plant__/NewMenu.tsx": 'export default function M(){return <div role="menu" />}' }, "__plant__/NewMenu.tsx"],
       ["закрытие стрелкой уводит со страницы", edit("src/components/profile/DownloadsPanel.tsx", "onClose={() => setConfirmAll(false)}", "onClose={() => router.push(\"/es\")}"), "DownloadsPanel.tsx"],
     ];
     let caught = 0;
@@ -145,7 +157,7 @@ function main() {
     return 1;
   }
   console.log(
-    `check:native-back — «Назад» закрывает верхний слой до истории и выхода; окон и порталов в src/ ${layers}, ` +
+    `check:native-back — «Назад» закрывает верхний слой до истории и выхода; окон, порталов, подложек и меню в src/ ${layers}, ` +
       `на учёте ${layers - NOT_CLOSABLE.size}, не закрываемых человеком ${NOT_CLOSABLE.size} (с причиной). Контроль — --plant.`,
   );
   return 0;
