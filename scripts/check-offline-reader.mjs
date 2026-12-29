@@ -294,10 +294,36 @@ export function violations(sources) {
     !/data-variant="start"[^>]*>Aquí tienes lo que guardaste en este teléfono\.</.test(shell) ||
     !/data-variant="start"[^>]*>Вот что сохранено на этом телефоне\.</.test(shell) ||
     !/data-variant="page"[^>]*>Esta página no se guardó/.test(shell) ||
-    !/var VARIANT = \/\^\\\/\(\?:es\|ru\)\?\\\/\?\$\/\.test\(location\.pathname\) \? "start" : "page";/.test(shell) ||
+    !/var VARIANT = START_PATH\.test\(location\.pathname\) \? "start" : "page";/.test(shell) ||
     !/variant !== null && variant !== VARIANT/.test(shell)
   ) {
     bad.push(`${SHELL}: при запуске приложения без сети снова «Esta página no se guardó…» — читается как ошибка (7.240, задача 4)`);
+  }
+  // 21а. Какие адреса «стартовые» — ПОВЕДЕНИЕМ, а не текстом выражения
+  // (заход 7.333, долг 378): выражение `START_PATH` вычисляется на списке
+  // адресов. Корень и четыре раздела-списка (не «Mi perfil» — личная страница, 7.240) — «start» (после «← Volver a
+  // la biblioteca» человек на `/es/stories` видит свой список, а не «эта
+  // страница пуста»); отдельная страница — «page».
+  const startSrc = /var START_PATH = (\/.+\/);\n/.exec(shell)?.[1];
+  let startPath = null;
+  try {
+    startPath = startSrc ? new Function(`return ${startSrc};`)() : null;
+  } catch {
+    startPath = null;
+  }
+  if (!(startPath instanceof RegExp)) {
+    bad.push(`${SHELL}: нет выражения START_PATH — неизвестно, где каркас говорит «Aquí tienes lo que guardaste» (7.240, 7.333)`);
+  } else {
+    const START = ["/", "/es", "/ru/", "/es/stories", "/ru/stories/", "/es/courses", "/ru/vocabulary", "/es/word-games"];
+    const PAGE = ["/ru/profile", "/es/stories/repka", "/ru/courses/a1/1", "/es/vocabulary/food", "/es/word-games/x", "/es/pricing", "/stories", "/en/stories"];
+    const wrongStart = START.filter((u) => !startPath.test(u));
+    const wrongPage = PAGE.filter((u) => startPath.test(u));
+    if (wrongStart.length) {
+      bad.push(`${SHELL}: раздел-список без сети снова говорит «Esta página no se guardó…» над полным списком «Guardado» — ${wrongStart.join(", ")} (долг 378)`);
+    }
+    if (wrongPage.length) {
+      bad.push(`${SHELL}: отдельная страница без копии говорит «Aquí tienes lo que guardaste…», будто её не открывали — ${wrongPage.join(", ")} (7.333)`);
+    }
   }
   // 22. Проигрыватель рассказа в копии (заход 7.240, долг 311): «▶» копии
   // оживает по признакам `data-rf-player`, играет фразы по порядку, а
@@ -526,6 +552,18 @@ function plant() {
     SHELL,
     (s) => s.replace('? "start" : "page";', '? "page" : "page";'),
     "при запуске приложения без сети",
+  );
+  add(
+    "подсадка 7.333: НАСТОЯЩЕЕ выражение 1.0.17 — «start» только для корня (долг 378)",
+    SHELL,
+    (s) => s.replace(/var START_PATH = \/.+\/;\n/, "var START_PATH = /^\\/(?:es|ru)?\\/?$/;\n"),
+    "долг 378",
+  );
+  add(
+    "подсадка 7.333: «start» для любого адреса — отдельная страница не скажет, что её нет",
+    SHELL,
+    (s) => s.replace(/var START_PATH = \/.+\/;\n/, "var START_PATH = /^\\//;\n"),
+    "будто её не открывали",
   );
   add(
     "подсадка 7.240: проигрыватель копии выключен (как до 7.240)",

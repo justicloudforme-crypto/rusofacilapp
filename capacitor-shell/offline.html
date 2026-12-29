@@ -727,8 +727,17 @@
         }
 
         /** Стартовый адрес приложения (заход 7.240, задача 4): туда
-         *  человек не «шёл», он запустил приложение. */
-        var VARIANT = /^\/(?:es|ru)?\/?$/.test(location.pathname) ? "start" : "page";
+         *  человек не «шёл», он запустил приложение. И РАЗДЕЛЫ-СПИСКИ
+         *  (заход 7.333, долг 378): «← Volver a la biblioteca» из копии
+         *  рассказа ведёт на `/es/stories`, а под каркасом там тот же
+         *  список «Guardado» — фраза «эта страница пуста» над полным
+         *  списком читалась как ошибка (жалоба владельца 13.10.2026).
+         *  Разделы — четыре вкладки-списка каркаса (`data-href`); «Mi
+         *  perfil» — личная страница, не список (контроль 7.240 в
+         *  `offline-screen.test.ts`). Отдельная страница (рассказ, урок,
+         *  кабинет) по-прежнему «no se guardó». */
+        var START_PATH = /^\/(?:(?:es|ru)(?:\/(?:stories|courses|vocabulary|word-games))?)?\/?$/;
+        var VARIANT = START_PATH.test(location.pathname) ? "start" : "page";
         function show(state) {
           var all = document.querySelectorAll("[data-state]");
           for (var k = 0; k < all.length; k++) {
@@ -2770,17 +2779,37 @@
           if (!shellOpenedDirectly()) reloadForNetwork();
         });
 
+        /**
+         * СВЁРНУТОЕ ПРИЛОЖЕНИЕ НЕ ОПРАШИВАЕТ СЕРВЕР (заход 7.333, вопрос
+         * владельца по долгу 421). Capacitor не ставит таймеры страницы на
+         * паузу (`KeepRunning` по умолчанию «да»): замер 28.12.2026 на
+         * эмуляторе, стенд «база лежит» — свёрнутый каркас слал
+         * `/api/health` раз в 5 с (12 запросов за 90 с), пока Android сам
+         * не заморозил процесс. Каждый такой запрос — вызов функции на
+         * Vercel и `SELECT 1` в Turso. Теперь, пока страница скрыта, шаг
+         * опроса пропускается, а при возвращении проба уходит сразу —
+         * человек не ждёт лишних 5 с. Признаков два: `document.hidden`
+         * (WebView) и события `pause`/`resume` оболочки — на случай, если
+         * одно из них не придёт.
+         */
+        var appPaused = false;
+        function pageHidden() {
+          return appPaused || document.visibilityState === "hidden";
+        }
+
         var waiting = null;
+        function networkStep() {
+          if (pageHidden()) return;
+          probeHealth().then(function (alive) {
+            if (!alive || !waiting) return;
+            clearInterval(waiting);
+            waiting = null;
+            if (!shellOpenedDirectly()) reloadForNetwork();
+          });
+        }
         function waitForNetwork() {
           if (waiting) return;
-          waiting = setInterval(function () {
-            probeHealth().then(function (alive) {
-              if (!alive) return;
-              clearInterval(waiting);
-              waiting = null;
-              if (!shellOpenedDirectly()) reloadForNetwork();
-            });
-          }, 5000);
+          waiting = setInterval(networkStep, 5000);
         }
 
         /**
@@ -2794,17 +2823,33 @@
          * каркас перезагружал бы её каждые 5 с.
          */
         var waitingHealthy = null;
+        function healthyStep() {
+          if (pageHidden()) return;
+          probeHealth().then(function (state) {
+            if (state !== "ok" || !waitingHealthy) return;
+            clearInterval(waitingHealthy);
+            waitingHealthy = null;
+            if (!shellOpenedDirectly()) reloadForNetwork();
+          });
+        }
         function waitForHealthy() {
           if (waitingHealthy) return;
-          waitingHealthy = setInterval(function () {
-            probeHealth().then(function (state) {
-              if (state !== "ok") return;
-              clearInterval(waitingHealthy);
-              waitingHealthy = null;
-              if (!shellOpenedDirectly()) reloadForNetwork();
-            });
-          }, 5000);
+          waitingHealthy = setInterval(healthyStep, 5000);
         }
+
+        function backInFront() {
+          if (pageHidden()) return;
+          if (waiting) networkStep();
+          if (waitingHealthy) healthyStep();
+        }
+        document.addEventListener("visibilitychange", backInFront);
+        document.addEventListener("pause", function () {
+          appPaused = true;
+        });
+        document.addEventListener("resume", function () {
+          appPaused = false;
+          backInFront();
+        });
 
         /** Надпись каркаса — когда показывать нечего (долг 278). */
         function decideMessage() {
