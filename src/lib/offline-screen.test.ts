@@ -195,6 +195,21 @@ describe("каркас без сети: запуск и конкретная с�
     expect(shown(doc), detail(doc)).toEqual(["Нет соединения", "Вот что сохранено на этом телефоне."]);
   });
 
+  // Долг 378 (заход 7.333): «← Volver a la biblioteca» из копии рассказа
+  // ведёт на раздел-список; под каркасом там тот же список «Guardado», и
+  // «эта страница пуста» над ним читалась как ошибка.
+  for (const [path, expected] of [
+    ["/es/stories", ["Estás sin conexión", "Aquí tienes lo que guardaste en este teléfono."]],
+    ["/ru/courses", ["Нет соединения", "Вот что сохранено на этом телефоне."]],
+    ["/es/vocabulary/", ["Estás sin conexión", "Aquí tienes lo que guardaste en este teléfono."]],
+    ["/ru/word-games", ["Нет соединения", "Вот что сохранено на этом телефоне."]],
+  ] as const) {
+    it(`раздел-список ${path}: приглашение к сохранённому, без «no se guardó» (долг 378)`, async () => {
+      const doc = await offlineAt(path);
+      expect(shown(doc), detail(doc)).toEqual(expected);
+    });
+  }
+
   it("контроль: конкретная несохранённая страница — прежняя честная фраза", async () => {
     const doc = await offlineAt("/es/stories/cmszq4fab0000pknco5jnogbu");
     expect(shown(doc), detail(doc)).toEqual(["Estás sin conexión", "Esta página no se guardó en el teléfono, por eso ahora está vacía."]);
