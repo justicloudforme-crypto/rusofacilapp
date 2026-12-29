@@ -27,6 +27,16 @@
  *   12+ держит у неточного разового будильника окно не больше часа после
  *   заданного времени — это и есть окно 19:00–20:00.
  *
+ * ВТОРАЯ ЗАПЛАТКА — ЗАХОД 7.333 (долг 417, решение владельца 22.11.2026,
+ * вариант (б): каждое напоминание со звуком). Замер 7.299 на эмуляторе,
+ * 3 из 3: вчерашнее напоминание не смахнули — сегодняшнее приходит с тем
+ * же номером, текст обновляется, а звука нет. Причина —
+ * `mBuilder.setOnlyAlertOnce(true)` в `LocalNotificationManager.kt`
+ * (`buildNotification`): Android звонит только при ПЕРВОМ показе записи с
+ * этим номером, а обновление молчит. Других уведомлений у приложения нет
+ * (единственный `LocalNotifications.schedule` — напоминание,
+ * `src/lib/notifications.ts`), поэтому `false` касается только его.
+ *
  * Правка ИДЕМПОТЕНТНА: на уже исправленном файле ничего не меняет. Если
  * плагин обновился и якоря нет — установка НЕ падает (сломать `npm ci` на
  * Vercel ради напоминания нельзя), а громко печатает предупреждение;
@@ -39,6 +49,23 @@ import { pathToFileURL } from "node:url";
 
 export const PUBLISHER =
   "node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.kt";
+
+export const MANAGER =
+  "node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt";
+
+/** Заплатки `LocalNotificationManager.kt` (7.333, долг 417). */
+export const MANAGER_PATCHES = [
+  {
+    name: "каждое напоминание со звуком, даже если вчерашнее не смахнули (долг 417)",
+    from: "        mBuilder.setOnlyAlertOnce(true)\n",
+    to: [
+      "        // RusoFácil 7.333 (долг 417, решение владельца (б)): вчерашнее напоминание в шторке",
+      "        // не смахнули — сегодняшнее с тем же номером обязано прозвенеть, а не обновиться молча",
+      "        mBuilder.setOnlyAlertOnce(false)",
+      "",
+    ].join("\n"),
+  },
+];
 
 export const PATCHES = [
   {
@@ -78,10 +105,10 @@ export const PATCHES = [
 ];
 
 /** Применить заплатки к тексту. Возвращает новый текст и что с каждой. */
-export function applyPatches(source) {
+export function applyPatches(source, patches = PATCHES) {
   let text = source;
   const report = [];
-  for (const patch of PATCHES) {
+  for (const patch of patches) {
     if (text.includes(patch.to)) report.push({ name: patch.name, state: "уже стоит" });
     else if (text.includes(patch.from)) {
       text = text.replace(patch.from, patch.to);
@@ -92,13 +119,20 @@ export function applyPatches(source) {
 }
 
 export function main() {
-  if (!existsSync(PUBLISHER)) {
-    console.warn(`patch-local-notifications: ${PUBLISHER} не найден — плагин не установлен, накладывать нечего`);
-    return 0;
+  const report = [];
+  for (const [file, patches] of [
+    [PUBLISHER, PATCHES],
+    [MANAGER, MANAGER_PATCHES],
+  ]) {
+    if (!existsSync(file)) {
+      console.warn(`patch-local-notifications: ${file} не найден — плагин не установлен, накладывать нечего`);
+      continue;
+    }
+    const source = readFileSync(file, "utf8");
+    const result = applyPatches(source, patches);
+    if (result.text !== source) writeFileSync(file, result.text);
+    report.push(...result.report);
   }
-  const source = readFileSync(PUBLISHER, "utf8");
-  const { text, report } = applyPatches(source);
-  if (text !== source) writeFileSync(PUBLISHER, text);
   for (const r of report) console.log(`patch-local-notifications: ${r.name} — ${r.state}`);
   if (report.some((r) => r.state === "ЯКОРЯ НЕТ")) {
     console.warn(

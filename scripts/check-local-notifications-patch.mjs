@@ -19,6 +19,10 @@
  *   4) в манифесте точный будильник вырезан (`tools:node="remove"`) и
  *      `USE_EXACT_ALARM` не появился — декларации Play (решение 7.158).
  *
+ *   5) (7.333, долг 417) показ напоминания (`LocalNotificationManager.kt`,
+ *      `buildNotification`) не ставит `setOnlyAlertOnce(true)` — иначе при
+ *      несмахнутом вчерашнем сегодняшнее приходит без звука (замер 7.299).
+ *
  * Сторож слепнет честно: нет файла плагина — это нарушение, а не «чисто».
  *
  *   node scripts/check-local-notifications-patch.mjs          # гейт
@@ -26,7 +30,7 @@
  */
 import { existsSync, readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { PATCHES, PUBLISHER, applyPatches } from "./patch-local-notifications.mjs";
+import { MANAGER, MANAGER_PATCHES, PATCHES, PUBLISHER, applyPatches } from "./patch-local-notifications.mjs";
 
 const PLANT = process.argv.slice(2).includes("--plant");
 const SITE = "src/lib/notifications.ts";
@@ -36,6 +40,7 @@ const PKG = "package.json";
 function read() {
   return {
     publisher: existsSync(PUBLISHER) ? readFileSync(PUBLISHER, "utf8") : "",
+    manager: existsSync(MANAGER) ? readFileSync(MANAGER, "utf8") : "",
     site: readFileSync(SITE, "utf8"),
     manifest: readFileSync(MANIFEST, "utf8"),
     pkg: readFileSync(PKG, "utf8"),
@@ -73,6 +78,20 @@ export function violationsIn(src) {
       const guarded = body.match(/\} else \{\s*\n\s*alarmManager\.set(?:Exact)?\(AlarmManager\.RTC,/g) ?? [];
       if (bare.length !== guarded.length) {
         bad.push("в перестановке следующего дня есть RTC вне ветки «без allowWhileIdle» — будильник без пробуждения (долг 408)");
+      }
+    }
+  }
+  if (!src.manager?.trim()) {
+    bad.push(`${MANAGER} не найден — сторож ослеп (плагин не установлен или переехал)`);
+  } else {
+    const show = fnBody(src.manager, "buildNotification");
+    if (!show) bad.push("в LocalNotificationManager нет buildNotification() — плагин изменился, заплатку 417 надо пересобрать");
+    else {
+      if (/setOnlyAlertOnce\(\s*true\s*\)/.test(show)) {
+        bad.push("показ напоминания ставит setOnlyAlertOnce(true) — при несмахнутом вчерашнем сегодняшнее приходит без звука (долг 417)");
+      }
+      if (!/setOnlyAlertOnce\(\s*false\s*\)/.test(show)) {
+        bad.push("показ напоминания не ставит setOnlyAlertOnce(false) явно — заплатка 417 не легла (долг 417)");
       }
     }
   }
@@ -131,7 +150,7 @@ function plant() {
   cases.push({ name: "отрицательный контроль: живые файлы сегодня чисты", ok: violationsIn(raw).length === 0 });
   cases.push({
     name: "пустой вход (нет плагина, сайта, манифеста) — сторож краснеет, а не молчит",
-    ok: violationsIn({ publisher: "", site: "", manifest: "", pkg: "{}" }).length >= 4,
+    ok: violationsIn({ publisher: "", manager: "", site: "", manifest: "", pkg: "{}" }).length >= 5,
   });
   planted(
     "publisher",
@@ -140,6 +159,7 @@ function plant() {
     "подсадка: перестановка снова RTC (как в 1.0.16) — поймано",
     "setAndAllowWhileIdle",
   );
+  planted("manager", "mBuilder.setOnlyAlertOnce(false)", "mBuilder.setOnlyAlertOnce(true)", "подсадка: показ снова «звонить один раз» (как в 1.0.17) — поймано", "долг 417");
   planted("pkg", " && node scripts/patch-local-notifications.mjs", "", "подсадка: postinstall без заплатки — поймано", "postinstall");
   planted("site", "allowWhileIdle: true", "allowWhileIdle: false", "подсадка: сайт без allowWhileIdle — поймано", "allowWhileIdle: true");
   planted("site", "isExactNotification: false", "isExactNotification: true", "подсадка: сайт просит точный будильник — поймано", "Alarms & reminders");
@@ -154,6 +174,24 @@ function plant() {
     const drift = applyPatches(t.pristine.replace("alarmManager.set(AlarmManager.RTC, trigger, pendingIntent)", "alarmManager.set(AlarmManager.RTC, at, pendingIntent)"));
     cases.push({ name: "заплатка: плагин без якоря — отчёт «ЯКОРЯ НЕТ», а не молчание", ok: drift.report.some((r) => r.state === "ЯКОРЯ НЕТ") });
   } else cases.push({ name: "плагин в node_modules есть", ok: false });
+  if (raw.manager) {
+    let pristine = raw.manager;
+    for (const p of MANAGER_PATCHES) pristine = pristine.replace(p.to, p.from);
+    const first = applyPatches(pristine, MANAGER_PATCHES);
+    const second = applyPatches(first.text, MANAGER_PATCHES);
+    cases.push({ name: "заплатка 417: исходный текст плагина (как в 1.0.17) отличается от исправленного", ok: pristine !== raw.manager });
+    cases.push({
+      name: "заплатка 417: исходный текст плагина (setOnlyAlertOnce(true), 1.0.17) сторож ловит",
+      ok: violationsIn({ ...raw, manager: pristine }).some((f) => f.includes("долг 417")),
+    });
+    cases.push({ name: "заплатка 417: на исходном тексте ложится", ok: first.report.every((r) => r.state === "наложена") });
+    cases.push({ name: "заплатка 417: повторный запуск ничего не меняет", ok: second.text === first.text && second.report.every((r) => r.state === "уже стоит") });
+    cases.push({ name: "заплатка 417: результат побайтово равен файлу в node_modules", ok: first.text === raw.manager });
+    cases.push({
+      name: "заплатка 417: плагин без якоря — отчёт «ЯКОРЯ НЕТ», а не молчание",
+      ok: applyPatches(pristine.replace("setOnlyAlertOnce(true)", "setOnlyAlertOnce(alertOnce)"), MANAGER_PATCHES).report.some((r) => r.state === "ЯКОРЯ НЕТ"),
+    });
+  } else cases.push({ name: "LocalNotificationManager в node_modules есть", ok: false });
 
   let passed = 0;
   for (const c of cases) {
@@ -168,12 +206,12 @@ function main() {
   if (PLANT) return plant();
   const bad = violationsIn(read());
   if (bad.length) {
-    console.error("НАПОМИНАНИЕ СО ВТОРОГО ДНЯ СНОВА НЕ БУДИТ ТЕЛЕФОН (долг 408):");
+    console.error("НАПОМИНАНИЕ СНОВА НЕ БУДИТ ТЕЛЕФОН ИЛИ МОЛЧИТ (долги 408, 417):");
     for (const b of bad) console.error(`  ${b}`);
     return 1;
   }
   console.log(
-    "[check:local-notifications-patch] следующий день — setAndAllowWhileIdle(RTC_WAKEUP), заплатка в postinstall, сайт просит allowWhileIdle без точного будильника, в манифесте нет точного будильника (контроль — --plant).",
+    "[check:local-notifications-patch] следующий день — setAndAllowWhileIdle(RTC_WAKEUP), каждое напоминание со звуком (setOnlyAlertOnce(false), долг 417), заплатка в postinstall, сайт просит allowWhileIdle без точного будильника, в манифесте нет точного будильника (контроль — --plant).",
   );
   return 0;
 }

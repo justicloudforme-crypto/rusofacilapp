@@ -82,6 +82,27 @@ export function violations(htmlRaw) {
     if (!/=== "down"\) waitForHealthy\(\)/.test(html) || !/state !== "ok"/.test(html)) {
       bad.push(`${FILE}: при ответе "RF-DOWN" каркас не ждёт, пока база поднимется — приложение само не продолжит (долг 421, стенд 7.332)`);
     }
+    // Свёрнутое приложение не опрашивает сервер (заход 7.333, вопрос по
+    // долгу 421): замер на эмуляторе — свёрнутый каркас слал /api/health
+    // раз в 5 с (12 за 90 с), каждый — функция Vercel и SELECT 1 в Turso.
+    // Каждый повторяющийся опрос — именованный шаг, и шаг начинается с
+    // проверки «страница скрыта»; анонимного опроса с пробой нет.
+    if (/setInterval\(function[\s\S]{0,200}?probeHealth\(/.test(html)) {
+      bad.push(`${FILE}: опрос probeHealth без проверки «приложение свёрнуто» — свёрнутый каркас ходит на сервер и в базу раз в 5 с (7.333)`);
+    }
+    const steps = [...html.matchAll(/setInterval\((\w+), \d+\)/g)].map((m) => m[1]);
+    for (const step of steps) {
+      const body = new RegExp(`function ${step}\\(\\) \\{\\s*([^\\n]*)`).exec(html)?.[1] ?? "";
+      if (!/^if \(pageHidden\(\)\) return;/.test(body)) {
+        bad.push(`${FILE}: шаг опроса ${step} не начинается с «if (pageHidden()) return;» — свёрнутый каркас ходит на сервер и в базу раз в 5 с (7.333)`);
+      }
+    }
+    if (steps.length < 2) {
+      bad.push(`${FILE}: опросов ${steps.length}, а ждали 2 (сеть вернулась, база поднялась) — или они снова анонимные (7.333)`);
+    }
+    if (!/document\.visibilityState === "hidden"/.test(html) || !/addEventListener\("visibilitychange", backInFront\)/.test(html)) {
+      bad.push(`${FILE}: каркас не знает, что страница скрыта, или не проверяет сразу при возвращении (7.333)`);
+    }
     const ms = Number(/\}, (\d+)\);\s*fetch\("\/api\/health/.exec(probe)?.[1] ?? 0);
     if (!(ms >= 4000)) {
       bad.push(`${FILE}: срок probeHealth ${ms} мс < 4000 — медленная база (сервер ждёт 2500) читается как «нет сети» (долг 421)`);
@@ -202,6 +223,29 @@ function plant() {
     "подсадка 7.332: при «база лежит» каркас больше не ждёт её подъёма",
     html.replace(/ +if \(first === "down"\) waitForHealthy\(\);\n/, "").replace(/ +if \(second === "down"\) waitForHealthy\(\);\n/, ""),
     "не ждёт, пока база поднимется",
+  );
+  add(
+    "подсадка 7.333: шаг «база поднялась» снова опрашивает и в свёрнутом виде",
+    html.replace(/(function healthyStep\(\) \{\n) +if \(pageHidden\(\)\) return;\n/, "$1"),
+    "шаг опроса healthyStep",
+  );
+  add(
+    "подсадка 7.333: шаг «сеть вернулась» снова опрашивает и в свёрнутом виде",
+    html.replace(/(function networkStep\(\) \{\n) +if \(pageHidden\(\)\) return;\n/, "$1"),
+    "шаг опроса networkStep",
+  );
+  add(
+    "подсадка 7.333: НАСТОЯЩИЙ опрос 7.332 — анонимный, без проверки скрытности",
+    html.replace(
+      "waitingHealthy = setInterval(healthyStep, 5000);",
+      'waitingHealthy = setInterval(function () {\n            probeHealth().then(function (state) {\n              if (state !== "ok") return;\n            });\n          }, 5000);',
+    ),
+    "опрос probeHealth без проверки",
+  );
+  add(
+    "подсадка 7.333: возвращение в приложение не проверяет сразу",
+    html.replace('document.addEventListener("visibilitychange", backInFront);', ""),
+    "не проверяет сразу при возвращении",
   );
   add(
     "подсадка 7.332: срок пробы снова 2500 мс (до 421)",

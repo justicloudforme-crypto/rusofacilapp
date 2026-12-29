@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { useBackLayer } from "@/lib/useBackLayer";
 
 /**
  * The disclosure-panel interaction pattern ProfileMenu.tsx already had
@@ -51,6 +52,9 @@ export default function Dropdown({
   }, [open]);
 
   const close = () => setOpen(false);
+  // «Назад» Android сначала закрывает открытое меню (заход 7.333: тот же
+  // учёт, что у карточки слова; до него «назад» уводил со страницы).
+  useBackLayer(open, close);
 
   return (
     <div ref={rootRef} className={`relative ${rootClassName}`}>

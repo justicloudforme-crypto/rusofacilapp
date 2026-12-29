@@ -30,6 +30,7 @@ import {
   setNativePositionState,
 } from "@/lib/native-media-session";
 import { maybeAskForReview } from "@/lib/app-review";
+import { useBackLayer } from "@/lib/useBackLayer";
 
 // Captures runs of Cyrillic letters (optionally hyphenated, e.g.
 // "кто-то") as clickable tokens; everything else (spaces, punctuation)
@@ -1451,6 +1452,14 @@ export default function StoryText({
     // включая «клип так и не зазвучал».
     resumeAfterWord();
   }
+
+  // «НАЗАД» ANDROID ЗАКРЫВАЕТ КАРТОЧКУ СЛОВА (решение владельца 27.12.2026,
+  // заход 7.333; наблюдение 7.331). Карточка — не окно с `aria-modal` и не
+  // портал, поэтому перепись `check:native-back` её не видела, и «назад»
+  // уводил с рассказа. Закрывает тот же `close()`, что и крестик: перевод
+  // отменяется, рассказ продолжает звучать так же (`resumeAfterWord`),
+  // прокрутка не трогается.
+  useBackLayer(activeWord !== null, close);
 
   /**
    * Доводка карточки по её НАСТОЯЩЕЙ высоте, а не по оценке.
